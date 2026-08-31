@@ -10,6 +10,9 @@
 namespace {
   Adafruit_PWMServoDriver pwm(Config::PCA9685_ADDR);
 
+  unsigned long hatchCloseAtMs = 0;
+  bool hatchAutoCloseArmed = false;
+
   int angleToPulse(int deg) {
     deg = constrain(deg, 0, 180);
     return map(deg, 0, 180, Config::SERVO_PULSE_MIN, Config::SERVO_PULSE_MAX);
@@ -62,6 +65,21 @@ namespace ServoRig {
     Serial.printf("ServoRig::setHatch(%s) -> deg=%d pulse=%d on ch%d\n", open ? "open" : "closed", deg, pulse, Config::PCA_CH_HATCH);
     pwm.setPWM(Config::PCA_CH_HATCH, 0, pulse);
     robotState.hatchOpen = open;
+    hatchAutoCloseArmed = false; // an explicit command outranks a pending auto-close
+  }
+
+  void openHatchTimed(unsigned long autoCloseMs) {
+    setHatch(true); // clears the flag, so arm afterwards
+    hatchCloseAtMs = millis() + autoCloseMs;
+    hatchAutoCloseArmed = true;
+  }
+
+  void tick() {
+    // Signed compare so the timer still fires correctly across millis() rollover.
+    if (hatchAutoCloseArmed && (long)(millis() - hatchCloseAtMs) >= 0) {
+      Serial.println("ServoRig: hatch auto-close");
+      setHatch(false);
+    }
   }
 
   void centerAll() {

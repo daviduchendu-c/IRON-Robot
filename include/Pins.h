@@ -1,8 +1,12 @@
 #pragma once
 
-// I2C bus (shared: VL53L0X @0x29, PCA9685 @0x40) - docs/Iron.md Section 4
+// I2C bus (PCA9685 @0x40) - docs/Iron.md Section 4
 constexpr int PIN_I2C_SDA = 8;
 constexpr int PIN_I2C_SCL = 9;
+
+// HC-SR04 ultrasonic distance sensor (head pan/tilt bracket) - docs/Iron.md Section 4
+constexpr int PIN_ULTRASONIC_TRIG = 41;
+constexpr int PIN_ULTRASONIC_ECHO = 42;
 
 // Motor driver 1 - front L/R
 constexpr int PIN_FL_IN1 = 10;

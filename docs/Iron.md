@@ -10,7 +10,7 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | Feature | Description |
 |---|---|
 | Voice assistant | Wake-word / touch activated; sends speech to a cloud LLM API pipeline and speaks the response back |
-| Self-driving / obstacle avoidance | Fully offline — uses a single ToF distance sensor to steer around obstacles via differential (skid) drive |
+| Self-driving / obstacle avoidance | Fully offline — uses a single ultrasonic distance sensor to steer around obstacles via differential (skid) drive |
 | Phone control | Manual drive override via Wi-Fi (local web app) |
 | Head animatronics | 2-axis neck (pan + tilt) reacts to voice interaction and driving events |
 | Hatch door | Motorized flap opens/closes to reveal a hidden compartment |
@@ -23,7 +23,7 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | 1 | ESP32-S3-WROOM-1 N16R8 | 1 | Main controller — Wi-Fi, dual-core, enough GPIO/PWM/I2C for all peripherals |
 | 2 | INMP441 (I2S MEMS mic) | 1 | Voice capture for wake-word + speech |
 | 3 | MAX98357A (I2S amp) | 1 | Drives a small speaker for voice responses |
-| 4 | VL53L0X (ToF distance sensor) | 1 | Obstacle detection for self-driving (I2C) |
+| 4 | HC-SR04 (ultrasonic distance sensor) | 1 | Obstacle detection for self-driving (GPIO trig/echo) |
 | 5 | Servo motor | 3 | Neck pan (1), neck tilt (1), hatch door (1) |
 | 6 | PCA9685 (16-ch PWM/servo driver) | 1 | Drives all 3 servos over I2C — offloads PWM generation from the ESP32 |
 | 7 | BO motor (gear motor) | 4 | Drive wheels (differential/skid steering — no separate steering servo) |
@@ -64,10 +64,10 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | MAX98357A amp (I2S1) | LRC | GPIO6 | |
 | MAX98357A amp (I2S1) | DIN | GPIO7 | |
 | MAX98357A amp (I2S1) | SD (enable) | — | → 3.3V (fixed, always-on) |
-| I2C bus (shared) | SDA | GPIO8 | |
-| I2C bus (shared) | SCL | GPIO9 | |
-| VL53L0X ToF (head pan/tilt bracket) | on I2C bus | addr 0x29 | |
-| VL53L0X ToF (head pan/tilt bracket) | XSHUT | — | → 3.3V (fixed) |
+| I2C bus | SDA | GPIO8 | |
+| I2C bus | SCL | GPIO9 | |
+| HC-SR04 ultrasonic (head pan/tilt bracket) | TRIG | GPIO41 | |
+| HC-SR04 ultrasonic (head pan/tilt bracket) | ECHO | GPIO42 | Via voltage divider/level shifter — HC-SR04 ECHO is 5V, ESP32-S3 GPIO is 3.3V-logic |
 | PCA9685 | on I2C bus | addr 0x40 (default) | |
 | PCA9685 | → Servo ch 0 | — | Neck pan |
 | PCA9685 | → Servo ch 1 | — | Neck tilt |
@@ -95,11 +95,12 @@ graph LR
 
   I2C(("I2C Bus<br/>SDA=GPIO8, SCL=GPIO9"))
   MCU --- I2C
-  I2C --- TOF["VL53L0X ToF<br/>addr 0x29"]
   I2C --- PCA["PCA9685<br/>addr 0x40"]
   PCA -->|ch0| PAN["Neck Pan Servo"]
   PCA -->|ch1| TILT["Neck Tilt Servo"]
   PCA -->|ch2| HATCH["Hatch Servo"]
+
+  MCU -->|"TRIG=41, ECHO=42"| US["HC-SR04 Ultrasonic"]
 
   MCU -->|"WS=1, SCK=2, SD=4"| MIC["INMP441 Mic (I2S0)"]
   MCU -->|"BCLK=5, LRC=6, DIN=7"| AMP["MAX98357A Amp (I2S1)"]
@@ -123,7 +124,7 @@ Driver 1 handles the front motors, Driver 2 the rear motors; the left-side pair 
 - **Battery:** 3× 3.7V Li-ion cells in parallel (3P), 3A combined rating, with built-in battery protection (over-charge/over-discharge/over-current) → nominal 3.7V pack, higher combined capacity, same voltage as a single cell.
 - **Charging:** 2× TP4056 modules in parallel, each with its own current-sense resistor, both tied to the 3P pack — splits charge current across two modules instead of overdriving a single module's resistor rating.
 - **Boost converters:**
-  - 5V rail — ESP32-S3 logic, mic, amp, PCA9685 logic + servo power (V+)
+  - 5V rail — ESP32-S3 logic, mic, amp, PCA9685 logic + servo power (V+), HC-SR04 ultrasonic
   - 6V rail — BO drive motors (via the two motor drivers)
 - **Motor rail:** BO motors run off the 6V boost supply.
 - **Servo rail:** All 3 servos are powered from the PCA9685's V+ pin, fed by the 5V rail — keep this separate from the motor 6V rail so motor current spikes don't cause servo brownouts/jitter.
@@ -132,7 +133,7 @@ Driver 1 handles the front motors, Driver 2 the rear motors; the left-side pair 
 
 - **Connectivity:** Wi-Fi (built into ESP32-S3-WROOM-1 N16R8) for web control and cloud LLM access.
 - **Onboard / offline capable:**
-  - Self-driving & obstacle avoidance — runs fully locally using VL53L0X readings, no internet required.
+  - Self-driving & obstacle avoidance — runs fully locally using HC-SR04 ultrasonic readings, no internet required.
   - Wake-word detection / touch activation — runs locally on-device.
   - Pre-programmed expressions (LED patterns, head gestures) — stored on-device, no internet required.
 
@@ -185,6 +186,25 @@ The ESP32-S3 N16R8's 16MB of PSRAM bypasses the strict audio/LLM response buffer
 | Groq-hosted Llama models (LLM) | $0.59–$0.79 / million tokens |
 | ElevenLabs (TTS) | ≈ $1 / 10,000 characters (free tier available) |
 
+### 7.6 As-built firmware
+
+The cloud pipeline of Section 7.3 is implemented in `src/VoiceAssistant.cpp`, with capture in
+`src/Mic.cpp` and playback in `src/Speaker.cpp`. Every tunable — models, persona, recording
+limits, voice-activity thresholds, phase colors — lives in the voice block of `include/Config.h`;
+API keys live in `include/secrets.h` (untracked; see `secrets.h.example`).
+
+| Aspect | As built |
+|---|---|
+| Triggers | TTP223 touch (GPIO40, Stage 9) and an "Ask I.R.O.N." button in the web UI. The Section 7.2 wake word is **not** built — it needs a trained TFLite model on the device, so `VoiceAssistant::ask()` is the seam it will call |
+| Capture | 16 kHz mono, ends on ~0.9 s of silence rather than always recording the full 6 s cap; high-passed and peak-normalized before upload |
+| Upload | One PSRAM buffer holds the multipart body and the mic records straight into the middle of it, so a 6 s query costs one ~190 KB allocation and no copy |
+| STT / LLM | Groq Whisper, then Groq chat completions, both over HTTPS with certificate verification disabled (no CA store on the robot) |
+| TTS | ElevenLabs `/stream` with `output_format=pcm_16000` — raw PCM at the speaker's own I2S rate, pushed to the amp as it arrives, so speech starts before the download finishes |
+| Threading | The pipeline runs on its own task pinned to core 0; `loop()` keeps driving on core 1. The task touches only I2S and the network — servo work is queued as an intent and run from `loop()`, since the I2C bus belongs to it |
+| Feedback | Two rising beeps = start talking, one high beep = heard you, two falling beeps = failed. Eyes breathe cyan (listening) / amber (thinking), hold green (speaking), hold red (failed), then hand the LEDs back to whatever mode owns them |
+| Intents | The transcript is keyword-matched locally for the Section 9.2 hatch trigger ("open/close the hatch"), which costs no extra latency or tokens; I.R.O.N. still answers out loud either way |
+| Offline | A session with no Wi-Fi or no API key fails immediately with the falling-beep cue and a message in the web UI, per the Section 6 table |
+
 ## 8. Open Items / Recommendations Carried Over from Review
 
 Still open:
@@ -210,7 +230,9 @@ A dead-man timeout (default 500 ms) stops the drive motors automatically if the 
 
 ### 9.2 Autonomous Mode
 
-Hands the drive base to the Stage 5 offline obstacle-avoidance state machine (drive → detect → stop → reverse → pivot → resume) driven by the VL53L0X reading. The one action still available from the UI in this mode is opening the hatch — this is the intended integration point for the Stage 11 cloud voice pipeline, so that a recognized "open the hatch" voice intent can trigger it directly. Until that pipeline exists (the wake-word engine choice is still an open decision, see Implementation.md Stage 10), the same trigger is exposed as a manual "voice-command test" button so the behavior — including the automatic hatch re-close after a few seconds — can be verified end-to-end before real speech recognition is wired in.
+Hands the drive base to the Stage 5 offline obstacle-avoidance state machine (drive → detect → stop → reverse → pivot → resume) driven by the HC-SR04 reading. The one action still available from the UI in this mode is opening the hatch — the integration point for the Stage 11 cloud voice pipeline, so that a recognized "open the hatch" voice intent triggers it directly. That pipeline now exists (Section 7.6): saying "open the hatch" during a voice session opens it with the same timed auto-close, in any mode except Static. The manual "voice-command test" button stays alongside it as the no-network way to verify that behavior, and both paths run the same timer in `ServoRig`.
+
+Voice sessions themselves are not mode-specific — the assistant owns the mic, speaker and eye LEDs for the length of a session and hands them back afterwards, so it can be triggered from any of the three modes. While a query is being recorded, Autonomous mode holds the drive motors still so the motor whine does not swamp the mic, and Static mode pauses its chirping/LED animation for the session.
 
 ### 9.3 Static Mode
 

@@ -57,13 +57,13 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 ---
 
-## Stage 4 — Obstacle Sensing (VL53L0X)
+## Stage 4 — Obstacle Sensing (HC-SR04)
 
-**Goal:** Get reliable distance readings on the shared I2C bus before wiring them into any control loop.
+**Goal:** Get reliable distance readings on dedicated GPIO before wiring them into any control loop.
 
-1. Add the VL53L0X to the I2C bus (addr 0x29, XSHUT tied to 3.3V per spec).
-2. Confirm it doesn't collide with the PCA9685 (addr 0x40) — read both addresses with the bus scanner from Stage 2.
-3. Characterize sensor behavior: effective range, update rate, and behavior against different surface materials/colors (ToF sensors can misread on dark or angled surfaces) — this matters more here since it's the *only* obstacle sensor.
+1. Wire the HC-SR04 to dedicated GPIO (TRIG=GPIO41, ECHO=GPIO42), with a voltage divider or level shifter on ECHO since the sensor's echo output is 5V and the ESP32-S3's GPIO is 3.3V-logic.
+2. Confirm the trig/echo timing loop returns stable readings (10µs trigger pulse, then measure the echo pulse width with `pulseIn`).
+3. Characterize sensor behavior: effective range, update rate, and behavior against different surface materials/angles (ultrasonic sensors can misread on soft, angled, or sound-absorbing surfaces) — this matters more here since it's the *only* obstacle sensor.
 4. Mount the sensor at its final head/chassis position (per the "head pan/tilt bracket" note) and re-characterize, since head angle changes the effective forward-looking cone.
 
 **Exit criteria:** Consistent, low-noise distance readings logged over serial at the final sensor mounting position.
@@ -190,7 +190,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 1. Mount drive motors, wheels, and both motor drivers into the chassis; re-run the Stage 3 drive test post-assembly (wiring often shifts during mounting).
 2. Mount the neck pan/tilt assembly and hatch mechanism; re-run Stage 6 sweep tests for mechanical binding.
-3. Mount the ToF sensor at final head position and re-run Stage 4 characterization if the head geometry changed since the bench test.
+3. Mount the ultrasonic sensor at final head position and re-run Stage 4 characterization if the head geometry changed since the bench test.
 4. Route wiring to keep motor-driver leads away from the mic/I2S lines (noise mitigation, revisit if Stage 8 flagged issues).
 5. Final-mount the battery pack with the protection circuit accessible for inspection.
 
@@ -214,7 +214,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Test outside the bench/lab environment where lighting, floor surfaces, and ambient noise are uncontrolled.
 
-1. Re-run obstacle avoidance (Stage 5) across varied real flooring/lighting — ToF sensors are sensitive to surface reflectivity.
+1. Re-run obstacle avoidance (Stage 5) across varied real flooring/surfaces — ultrasonic sensors are sensitive to soft or angled surfaces that absorb or deflect sound.
 2. Re-run wake-word detection (Stage 10) in a noisier ambient environment than the bench.
 3. Confirm Wi-Fi range/reliability for both the cloud voice pipeline (Stage 11) and phone control (Stage 12) at realistic operating distances.
 
@@ -243,7 +243,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 | 1 Power | 0 |
 | 2 Controller | 1 |
 | 3 Drive | 1, 2 |
-| 4 ToF Sensing | 2 |
+| 4 Ultrasonic Sensing | 2 |
 | 5 Self-Driving | 3, 4 |
 | 6 Animatronics | 1, 2 |
 | 7 LEDs | 2 |

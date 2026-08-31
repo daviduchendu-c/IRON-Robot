@@ -14,6 +14,7 @@
 #include "RobotState.h"
 #include "ServoRig.h"
 #include "StaticShow.h"
+#include "VoiceAssistant.h"
 
 namespace {
   AsyncWebServer server(80);
@@ -110,6 +111,9 @@ namespace {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   }
   #headPadHint { display: none; }
+  .voiceLine { display: none; text-align: left; margin: 8px 0 0; }
+  #voiceStatus { margin: 10px 0 0; }
+  #voiceStatus.active { color: var(--accent); }
   .colorPresets { display: flex; gap: 8px; margin: 2px 0 14px; flex-wrap: wrap; }
   .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border); background: var(--sw); padding: 0; }
   .swatch:active { border-color: var(--accent); }
@@ -130,6 +134,13 @@ namespace {
   </div>
 
   <p class="hint" id="modeHint" style="margin: 0 0 16px"></p>
+
+  <div class="card" id="voiceCard">
+    <button id="voiceBtn" class="action" onclick="askVoice()">Ask I.R.O.N.</button>
+    <p class="hint" id="voiceStatus">Tap here, or touch the pad on the robot, then ask a question out loud.</p>
+    <p class="hint voiceLine" id="voiceHeard"></p>
+    <p class="hint voiceLine" id="voiceSaid"></p>
+  </div>
 
   <div class="card" id="manualControls">
     <div class="subtoggle">
@@ -286,8 +297,44 @@ namespace {
     container.querySelectorAll('button, input').forEach(el => { el.disabled = !enabled; });
   }
 
+  const VOICE_LABELS = {
+    idle: 'Tap here, or touch the pad on the robot, then ask a question out loud.',
+    listening: 'Listening&hellip; ask your question, then pause.',
+    thinking: 'Thinking&hellip; transcribing, then asking the language model.',
+    speaking: 'Speaking the answer&hellip;',
+    failed: 'Something went wrong.'
+  };
+
+  function askVoice() {
+    fetch('/api/voice-ask', { method: 'POST' }).then(r => r.json()).then(applyState).catch(() => {});
+  }
+
+  function setVoiceLine(id, text) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.style.display = text ? 'block' : 'none';
+  }
+
+  function applyVoiceState(s) {
+    const btn = document.getElementById('voiceBtn');
+    btn.disabled = s.voiceBusy;
+    btn.textContent = s.voiceBusy ? 'Listening / thinking…' : 'Ask I.R.O.N.';
+
+    const status = document.getElementById('voiceStatus');
+    // Error text comes from the robot, so it goes in as text, never as markup.
+    if (s.voicePhase === 'failed' && s.voiceError) status.textContent = s.voiceError;
+    else status.innerHTML = VOICE_LABELS[s.voicePhase] || '';
+    status.classList.toggle('active', s.voicePhase !== 'idle');
+
+    setVoiceLine('voiceHeard', s.voiceHeard ? 'You: ' + s.voiceHeard : '');
+    const latency = s.voicePhase === 'idle' && s.voiceLatencyMs > 0
+      ? '  (' + (s.voiceLatencyMs / 1000).toFixed(1) + 's)' : '';
+    setVoiceLine('voiceSaid', s.voiceSaid ? 'I.R.O.N.: ' + s.voiceSaid + latency : '');
+  }
+
   function applyState(s) {
     state = s;
+    applyVoiceState(s);
     document.getElementById('statMode').textContent = s.mode;
     document.getElementById('statDist').textContent = s.distanceMm >= 0 ? s.distanceMm : '--';
     ['Manual', 'Autonomous', 'Static'].forEach(m => {
@@ -445,6 +492,12 @@ namespace {
     doc["eyeB"] = robotState.eyeB;
     doc["eyeW"] = robotState.eyeW;
     doc["distanceMm"] = robotState.lastDistanceMm;
+    doc["voicePhase"] = VoiceAssistant::phaseName();
+    doc["voiceBusy"] = VoiceAssistant::busy();
+    doc["voiceHeard"] = VoiceAssistant::transcript();
+    doc["voiceSaid"] = VoiceAssistant::reply();
+    doc["voiceError"] = VoiceAssistant::error();
+    doc["voiceLatencyMs"] = VoiceAssistant::lastLatencyMs();
     String out;
     serializeJson(doc, out);
     return out;
@@ -544,6 +597,17 @@ namespace {
     request->send(200, "application/json", stateJson());
   }
 
+  void handleVoiceAsk(AsyncWebServerRequest* request) {
+    Serial.println("WebUI: POST /api/voice-ask");
+    // Available in every mode - the assistant owns the mic, speaker and eye LEDs for the
+    // session, none of which belong to a mode's drive behavior.
+    if (!VoiceAssistant::ask("web")) {
+      request->send(409, "text/plain", "a voice session is already running");
+      return;
+    }
+    request->send(200, "application/json", stateJson());
+  }
+
   void handleMicTest(AsyncWebServerRequest* request) {
     Serial.println("WebUI: POST /api/mic-test");
     Mic::loopbackTest(Config::MIC_LOOPBACK_MS);
@@ -569,6 +633,7 @@ namespace WebUI {
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/head", handleHead));
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/eye", handleEye));
     server.on("/api/voice-hatch", HTTP_POST, handleVoiceHatch);
+    server.on("/api/voice-ask", HTTP_POST, handleVoiceAsk);
     server.on("/api/mic-test", HTTP_POST, handleMicTest);
 
     server.begin();

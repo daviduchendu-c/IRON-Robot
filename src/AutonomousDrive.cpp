@@ -15,9 +15,6 @@ namespace {
   unsigned long stateStartMs = 0;
   bool pivotRight = true;
 
-  unsigned long hatchOpenedAtMs = 0;
-  bool hatchAutoCloseArmed = false;
-
   void enter(State s) {
     state = s;
     stateStartMs = millis();
@@ -63,16 +60,11 @@ namespace AutonomousDrive {
         }
         break;
     }
-
-    if (hatchAutoCloseArmed && millis() - hatchOpenedAtMs >= Config::HATCH_AUTO_CLOSE_MS) {
-      ServoRig::setHatch(false);
-      hatchAutoCloseArmed = false;
-    }
   }
 
   void triggerVoiceHatch() {
-    ServoRig::setHatch(true);
-    hatchOpenedAtMs = millis();
-    hatchAutoCloseArmed = true;
+    // ServoRig owns the auto-close timer (ticked from loop()), so the voice pipeline's
+    // real "open the hatch" intent and this test trigger behave identically.
+    ServoRig::openHatchTimed(Config::HATCH_AUTO_CLOSE_MS);
   }
 }

@@ -60,6 +60,68 @@ namespace Config {
   constexpr int MIC_SAMPLE_RATE = SPEAKER_SAMPLE_RATE;
   constexpr uint16_t MIC_LOOPBACK_MS = 2000;
 
+  // ---------------------------------------------------------------------------
+  // Voice assistant (docs/Iron.md Section 7.3, Implementation.md Stage 11)
+  // ---------------------------------------------------------------------------
+
+  // Capture. The recorder stops on VOICE_SILENCE_MS of quiet rather than always
+  // running the full VOICE_MAX_RECORD_MS, so short questions upload sooner.
+  constexpr uint16_t VOICE_MAX_RECORD_MS = 6000;   // hard cap; also sizes the PSRAM buffer
+  constexpr uint16_t VOICE_MIN_RECORD_MS = 800;    // silence cannot end a query before this
+  constexpr unsigned long VOICE_SILENCE_MS = 900;  // trailing quiet that ends the query
+  constexpr uint16_t VOICE_SETTLE_MS = 150;        // dropped up front (mic bias + stale DMA); doubles as the room measurement
+  constexpr uint16_t VOICE_MIN_USEFUL_MS = 400;    // anything shorter is a bump, not speech
+
+  // Voice-activity threshold = the room floor measured during the settle window,
+  // times OPEN_RATIO, but never below MIN_LEVEL - otherwise a dead-quiet room sets a
+  // threshold so low that the mic's own hiss keeps the recorder open forever.
+  constexpr float VOICE_VAD_OPEN_RATIO = 3.5f;
+  constexpr int VOICE_VAD_MIN_LEVEL = 250;
+
+  // Upload level. Whisper transcribes quiet audio poorly, so the recording is
+  // peak-normalized before upload - capped, because gain lifts the noise floor by
+  // exactly as much as the speech (see the notes in test/audio_demo/main.cpp).
+  constexpr float VOICE_TARGET_PEAK = 0.90f; // fraction of full scale
+  constexpr float VOICE_MAX_GAIN = 8.0f;
+
+  // Gemini handles audio transcription and the reply in one multimodal request.
+  constexpr const char* GEMINI_MODEL = "gemini-2.5-flash";
+  constexpr const char* GEMINI_API_BASE =
+      "https://generativelanguage.googleapis.com/v1beta/models/";
+  constexpr int VOICE_MAX_REPLY_TOKENS = 160;  // includes transcript + reply JSON
+  constexpr float VOICE_TEMPERATURE = 0.6f;
+  constexpr const char* VOICE_PERSONA =
+      "You are I.R.O.N., a small four-wheeled robot with a pan/tilt head, glowing eye LEDs "
+      "and a hidden compartment behind a motorized hatch. Your answer is spoken aloud through "
+      "a tiny speaker, so reply in at most two short sentences of plain conversational text - "
+      "no lists, markdown, emoji or stage directions. If you are asked to do something you "
+      "cannot do, say so briefly instead of pretending.";
+
+  // ElevenLabs streaming TTS. pcm_16000 arrives as raw 16-bit mono PCM at exactly the
+  // speaker's I2S rate, so it goes straight to the amp with no decoding step - the
+  // whole reason for choosing it over the default MP3 output.
+  constexpr const char* ELEVEN_TTS_MODEL = "eleven_flash_v2_5"; // lowest-latency model
+  constexpr const char* ELEVEN_OUTPUT_FORMAT = "pcm_16000";
+  constexpr uint32_t ELEVEN_SAMPLE_RATE = 16000; // must match ELEVEN_OUTPUT_FORMAT
+  constexpr float ELEVEN_STABILITY = 0.4f;
+  constexpr float ELEVEN_SIMILARITY = 0.75f;
+
+  constexpr unsigned long VOICE_CONNECT_TIMEOUT_MS = 8000;
+  constexpr unsigned long VOICE_HTTP_TIMEOUT_MS = 25000; // Section 7.5 budgets 9-18s end to end
+
+  // Session feedback. The cue tones are louder than the Static-mode chirp because
+  // they have to be heard from across a room, over the drive motors.
+  constexpr float VOICE_CUE_VOLUME = 0.35f;
+  constexpr unsigned long VOICE_FAILED_HOLD_MS = 2000; // how long the red "failed" eye holds before idling
+  constexpr unsigned long VOICE_BREATHE_PERIOD_MS = 1600;
+  constexpr uint8_t VOICE_LED_LISTENING[3] = {0, 190, 255};  // cyan, breathing
+  constexpr uint8_t VOICE_LED_THINKING[3] = {255, 150, 0};   // amber, breathing
+  constexpr uint8_t VOICE_LED_SPEAKING[3] = {40, 255, 90};   // green, steady
+  constexpr uint8_t VOICE_LED_FAILED[3] = {255, 0, 0};       // red, steady
+
+  // TTP223 touch activation (Implementation.md Stage 9)
+  constexpr unsigned long TOUCH_DEBOUNCE_MS = 40; // the module debounces on-board; this is belt-and-braces
+
   // Web UI live-state broadcast interval
   constexpr unsigned long STATE_BROADCAST_MS = 250;
 
