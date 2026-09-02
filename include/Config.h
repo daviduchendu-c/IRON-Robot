@@ -46,7 +46,6 @@ namespace Config {
   constexpr unsigned long BLINK_RISE_MS = 90;
   constexpr unsigned long BLINK_HOLD_MS = 60;
   constexpr unsigned long BLINK_FALL_MS = 120;
-  constexpr uint8_t BLINK_PEAK_WHITE = 220;
   constexpr int BLINK_CHIRPS_EVERY = 3; // chirp on every Nth blink only - keeps speaker output minimal
 
   // Speaker (MAX98357A on I2S1) - short soft tones only, not the Stage 11 TTS playback path

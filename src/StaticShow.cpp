@@ -30,15 +30,20 @@ namespace {
     return (uint8_t)(from + (to - from) * t);
   }
 
+  uint8_t currentR = 0, currentG = 0, currentB = 0;
+
   void applyPoseColor(float t) {
     const Pose& from = POSES[poseIndex];
     const Pose& to = POSES[(poseIndex + 1) % POSE_COUNT];
-    EyeLights::setColor(lerpChannel(from.r, to.r, t), lerpChannel(from.g, to.g, t), lerpChannel(from.b, to.b, t));
+    currentR = lerpChannel(from.r, to.r, t);
+    currentG = lerpChannel(from.g, to.g, t);
+    currentB = lerpChannel(from.b, to.b, t);
+    EyeLights::setColor(currentR, currentG, currentB);
   }
 
-  // Blink: independent of the color crossfade above, drives only the white
-  // channel through a rise/hold/fall envelope on a randomized cadence, and
-  // fires a soft speaker chirp on every Nth blink.
+  // Blink: independent of the color crossfade above, dims the current mood
+  // color toward black and back through a rise/hold/fall envelope on a
+  // randomized cadence, and fires a soft speaker chirp on every Nth blink.
   // Arduino.h #defines RISING/FALLING for interrupt modes, so these use different names.
   enum class BlinkPhase { WAITING, RISE, HOLD, FALL };
   BlinkPhase blinkPhase = BlinkPhase::WAITING;
@@ -56,6 +61,10 @@ namespace {
     enterBlinkPhase(BlinkPhase::WAITING);
   }
 
+  void setBlinkLevel(float brightness) {
+    EyeLights::setColor((uint8_t)(currentR * brightness), (uint8_t)(currentG * brightness), (uint8_t)(currentB * brightness));
+  }
+
   void tickBlink() {
     unsigned long elapsed = millis() - blinkPhaseStartMs;
     switch (blinkPhase) {
@@ -65,7 +74,7 @@ namespace {
 
       case BlinkPhase::RISE: {
         float t = min(1.0f, (float)elapsed / Config::BLINK_RISE_MS);
-        EyeLights::setWhite((uint8_t)(t * Config::BLINK_PEAK_WHITE));
+        setBlinkLevel(1.0f - t);
         if (t >= 1.0f) enterBlinkPhase(BlinkPhase::HOLD);
         break;
       }
@@ -82,7 +91,7 @@ namespace {
 
       case BlinkPhase::FALL: {
         float t = min(1.0f, (float)elapsed / Config::BLINK_FALL_MS);
-        EyeLights::setWhite((uint8_t)((1.0f - t) * Config::BLINK_PEAK_WHITE));
+        setBlinkLevel(t);
         if (t >= 1.0f) scheduleNextBlink();
         break;
       }
@@ -97,7 +106,6 @@ namespace StaticShow {
     poseStartMs = millis();
     ServoRig::setPan(POSES[poseIndex].pan);
     ServoRig::setTilt(POSES[poseIndex].tilt);
-    EyeLights::setWhite(0);
     applyPoseColor(0.0f);
     blinkCount = 0;
     scheduleNextBlink();

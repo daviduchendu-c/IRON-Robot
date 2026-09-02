@@ -195,10 +195,6 @@ namespace {
       <button class="swatch" style="--sw:#00ffff" onclick="presetEye('#00ffff')" title="Cyan"></button>
       <button class="swatch" style="--sw:#ffffff" onclick="presetEye('#ffffff')" title="White"></button>
     </div>
-    <div class="row">
-      <label>White</label>
-      <input id="eyeWhite" type="range" min="0" max="255" value="0" oninput="sendEye()">
-    </div>
   </div>
 
   <div class="card">
@@ -383,8 +379,7 @@ namespace {
       const r = parseInt(hex.substr(1, 2), 16);
       const g = parseInt(hex.substr(3, 2), 16);
       const b = parseInt(hex.substr(5, 2), 16);
-      const w = +document.getElementById('eyeWhite').value;
-      fetch('/api/eye', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r, g, b, w }) });
+      fetch('/api/eye', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r, g, b }) });
     }, 80);
   }
 
@@ -490,7 +485,6 @@ namespace {
     doc["eyeR"] = robotState.eyeR;
     doc["eyeG"] = robotState.eyeG;
     doc["eyeB"] = robotState.eyeB;
-    doc["eyeW"] = robotState.eyeW;
     doc["distanceMm"] = robotState.lastDistanceMm;
     doc["voicePhase"] = VoiceAssistant::phaseName();
     doc["voiceBusy"] = VoiceAssistant::busy();
@@ -572,9 +566,9 @@ namespace {
   }
 
   void handleEye(AsyncWebServerRequest* request, JsonVariant& json) {
-    Serial.printf("WebUI: POST /api/eye r=%d g=%d b=%d w=%d (mode=%s)\n",
+    Serial.printf("WebUI: POST /api/eye r=%d g=%d b=%d (mode=%s)\n",
                   json["r"] | robotState.eyeR, json["g"] | robotState.eyeG,
-                  json["b"] | robotState.eyeB, json["w"] | robotState.eyeW,
+                  json["b"] | robotState.eyeB,
                   modeToString(robotState.mode));
     if (robotState.mode != RobotMode::MANUAL) {
       Serial.println("WebUI: /api/eye rejected - not in Manual mode");
@@ -582,7 +576,6 @@ namespace {
       return;
     }
     EyeLights::setColor(json["r"] | robotState.eyeR, json["g"] | robotState.eyeG, json["b"] | robotState.eyeB);
-    EyeLights::setWhite(json["w"] | robotState.eyeW);
     request->send(200, "application/json", stateJson());
   }
 

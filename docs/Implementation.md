@@ -8,7 +8,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Have every BOM item in hand and verified before any soldering/wiring.
 
-- Order all components from Section 3 (BOM), including spares for the RGB/white LEDs and one spare BO motor (common failure point).
+- Order all components from Section 3 (BOM), including a spare RGB LED and one spare BO motor (common failure point).
 - Confirm the ESP32-S3-WROOM-1 N16R8 module specifically (16MB flash / 8MB PSRAM) — not a generic S3 dev board, since GPIO33–37 are reserved for PSRAM per the pinout table.
 - Print or laminate the pinout table (Section 4) for bench reference; wire mislabeling here is the most common cause of early rework.
 - Bench tools needed: multimeter, USB-C cable for flashing, bench power supply (to avoid draining the Li-ion pack during early bring-up), logic-level I2C scanner sketch.
@@ -99,7 +99,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Bring up the "eye" indicators independently before wiring them into any mood/state logic.
 
-1. Wire the RGB LED (R: GPIO18, G: GPIO21, B: GPIO38) and white accent LED (GPIO39).
+1. Wire the RGB LED (R: GPIO18, G: GPIO39, B: GPIO38).
 2. Verify each color channel individually, then PWM-fade each channel to confirm no flicker/interference from nearby I2C or motor-driver switching noise.
 3. Draft the initial mood palette referenced in Section 2 (idle, listening, thinking, alert, etc.) as simple color/pattern definitions — implementation only, no state-machine wiring yet.
 

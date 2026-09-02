@@ -14,7 +14,7 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | Phone control | Manual drive override via Wi-Fi (local web app) |
 | Head animatronics | 2-axis neck (pan + tilt) reacts to voice interaction and driving events |
 | Hatch door | Motorized flap opens/closes to reveal a hidden compartment |
-| Expressions | RGB + white "eye" LEDs show pre-programmed moods/states (idle, listening, thinking, alert, etc.) |
+| Expressions | RGB "eye" LEDs show pre-programmed moods/states (idle, listening, thinking, alert, etc.) |
 
 ## 3. Hardware Components & Bill of Materials
 
@@ -29,12 +29,11 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | 7 | BO motor (gear motor) | 4 | Drive wheels (differential/skid steering — no separate steering servo) |
 | 8 | MX1508 / L298-mini dual motor driver | 2 | Drives the 4 BO motors |
 | 9 | RGB LED | 1 | Eye/expression color |
-| 10 | White LED | 1 | Eye/expression accent |
-| 11 | 3.7V Li-ion cell | 3 (parallel) | Main power — 3A combined rating, pack has built-in battery protection |
-| 12 | TTP223 touch sensor | 1 | Activates voice assistant via touch |
-| 13 | TP4056 charging module | 2 (parallel) | Charges the 3P Li-ion pack, split across two modules |
-| 14 | Boost converter (5V) | 1 | Logic/servo rail |
-| 15 | Boost converter (6V) | 1 | Motor rail |
+| 10 | 3.7V Li-ion cell | 3 (parallel) | Main power — 3A combined rating, pack has built-in battery protection |
+| 11 | TTP223 touch sensor | 1 | Activates voice assistant via touch |
+| 12 | TP4056 charging module | 2 (parallel) | Charges the 3P Li-ion pack, split across two modules |
+| 13 | Boost converter (5V) | 1 | Logic/servo rail |
+| 14 | Boost converter (6V) | 1 | Motor rail |
 
 > **Note on steering:** the robot has no dedicated steering servo. Direction changes come from the differential speed between the left- and right-side BO motors (skid-steering), as in a typical tank-drive robot.
 
@@ -82,9 +81,8 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | Motor driver 2 (rear L/R) | RR IN1 | GPIO16 | |
 | Motor driver 2 (rear L/R) | RR IN2 | GPIO17 | |
 | RGB "eye" LED | Red | GPIO18 | |
-| RGB "eye" LED | Green | GPIO21 | |
+| RGB "eye" LED | Green | GPIO39 | |
 | RGB "eye" LED | Blue | GPIO38 | |
-| White accent LED | — | GPIO39 | |
 | TTP223 touch | Digital in | GPIO40 | |
 
 ### Pin connection diagram
@@ -111,9 +109,8 @@ graph LR
   MCU -->|"IN1=16, IN2=17"| RR["RR Motor (Driver 2)"]
 
   MCU -->|GPIO18| RED["RGB LED - Red"]
-  MCU -->|GPIO21| GRN["RGB LED - Green"]
+  MCU -->|GPIO39| GRN["RGB LED - Green"]
   MCU -->|GPIO38| BLU["RGB LED - Blue"]
-  MCU -->|GPIO39| WHT["White accent LED"]
   MCU -->|GPIO40| TCH["TTP223 Touch"]
 ```
 
@@ -224,7 +221,7 @@ Full teleoperation from a phone or browser on the same Wi-Fi network as the robo
 | Drive | On-screen joystick drives the skid-steer base (arcade-style throttle/turn mixing), streamed continuously over WebSocket while touched |
 | Hatch | Open/close toggle for the motorized compartment door |
 | Head | Pan and tilt sliders drive the neck servos directly, clamped to the soft end-stops from Implementation.md Stage 6 |
-| Eye lights | RGB color picker plus white-accent brightness slider |
+| Eye lights | RGB color picker |
 
 A dead-man timeout (default 500 ms) stops the drive motors automatically if the phone's connection drops mid-drive. Hatch, head, and eye-light commands are rejected (HTTP 409) whenever a mode other than Manual is active — those actuators belong to whichever mode currently owns them.
 
@@ -242,7 +239,7 @@ Plays a fixed, non-interactive idle "show" — selected from the same three-mode
 |---|---|
 | Head pose | Loops through a fixed sequence of pan/tilt poses, each held for a few seconds before moving to the next |
 | RGB color | The eye's R/G/B channels continuously crossfade from the current pose's mood color into the next one's for the full length of the hold, so the color cycle reads as one smooth flow rather than snapping between poses |
-| White blink | Independent of the RGB crossfade, the white channel runs its own rise/hold/fall pulse on a randomized 2.5-6s cadence, mimicking an eye blink. On roughly every third blink, a short, quiet chirp plays through the speaker (Section 7.1's MAX98357A amp) in place of a full audio response — Static mode never speaks, it only gives a minimal audible tick to reinforce the blink |
+| Blink | Independent of the RGB crossfade's target color, a rise/hold/fall envelope dims the current mood color toward black and back on a randomized 2.5-6s cadence, mimicking an eye blink. On roughly every third blink, a short, quiet chirp plays through the speaker (Section 7.1's MAX98357A amp) in place of a full audio response — Static mode never speaks, it only gives a minimal audible tick to reinforce the blink |
 
 The chirp path is a synthesized tone only (a few hundred milliseconds, low volume) — it does not depend on the wake-word/cloud voice pipeline (Section 7.2, Implementation.md Stage 10-11) and works whether or not that pipeline exists yet. It reuses the amp wiring from Implementation.md Stage 8 ahead of that stage's full mic+speaker loopback bring-up.
 

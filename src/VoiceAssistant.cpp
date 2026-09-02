@@ -542,7 +542,7 @@ namespace VoiceAssistant {
   void tick() {
     static Phase paintedPhase = Phase::IDLE;
     static unsigned long failedSinceMs = 0;
-    static uint8_t savedR = 0, savedG = 0, savedB = 0, savedW = 0;
+    static uint8_t savedR = 0, savedG = 0, savedB = 0;
 
     const Phase p = currentPhase;
 
@@ -552,9 +552,7 @@ namespace VoiceAssistant {
       savedR = robotState.eyeR;
       savedG = robotState.eyeG;
       savedB = robotState.eyeB;
-      savedW = robotState.eyeW;
       EyeLights::lock();
-      EyeLights::setWhiteLocked(0);
     }
 
     if (p == Phase::FAILED) {
@@ -569,7 +567,6 @@ namespace VoiceAssistant {
     if (currentPhase == Phase::IDLE && EyeLights::isLocked()) {
       EyeLights::unlock();
       EyeLights::setColor(savedR, savedG, savedB);
-      EyeLights::setWhite(savedW);
     } else {
       paintPhase(currentPhase);
     }

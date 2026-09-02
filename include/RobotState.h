@@ -9,7 +9,7 @@ struct RobotState {
   bool hatchOpen = false;
   int panDeg = 90;
   int tiltDeg = 90;
-  uint8_t eyeR = 0, eyeG = 120, eyeB = 255, eyeW = 0;
+  uint8_t eyeR = 0, eyeG = 120, eyeB = 255;
   int lastDistanceMm = -1;
 };
 
