@@ -56,6 +56,7 @@ namespace {
   #themeToggle {
     position: absolute; right: 0; width: 40px; height: 40px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 1.1rem;
+    padding: 0; line-height: 1; display: flex; align-items: center; justify-content: center;
   }
   .status { text-align: center; color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
   .status b { color: var(--text); }

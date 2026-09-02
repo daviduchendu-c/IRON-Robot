@@ -18,8 +18,10 @@ namespace {
   }
 
   void writeColor(uint8_t r, uint8_t g, uint8_t b) {
-    ledcWrite(CH_R, r);
-    ledcWrite(CH_G, g);
+    // Red and green are swapped at the point of output: callers still pass/read
+    // r as red and g as green, but the physical R and G channels are crossed.
+    ledcWrite(CH_R, g);
+    ledcWrite(CH_G, r);
     ledcWrite(CH_B, b);
     robotState.eyeR = r;
     robotState.eyeG = g;

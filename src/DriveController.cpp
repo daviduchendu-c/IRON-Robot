@@ -37,8 +37,11 @@ namespace Drive {
   void begin() {
     attachChannel(CH_LEFT_FWD, PIN_FL_IN1, PIN_RL_IN1);
     attachChannel(CH_LEFT_REV, PIN_FL_IN2, PIN_RL_IN2);
-    attachChannel(CH_RIGHT_FWD, PIN_FR_IN1, PIN_RR_IN1);
-    attachChannel(CH_RIGHT_REV, PIN_FR_IN2, PIN_RR_IN2);
+    // Right side's forward/reverse channels are swapped here to correct for
+    // that side spinning opposite to the left when both are told "forward"
+    // (was pivoting instead of driving straight - see docs/Iron.md Section 9.4).
+    attachChannel(CH_RIGHT_FWD, PIN_FR_IN2, PIN_RR_IN2);
+    attachChannel(CH_RIGHT_REV, PIN_FR_IN1, PIN_RR_IN1);
     stop();
   }
 

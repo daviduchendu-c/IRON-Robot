@@ -80,8 +80,8 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | Motor driver B (rear L/R) | RL IN2 | GPIO15 | |
 | Motor driver B (rear L/R) | RR IN1 | GPIO10 | |
 | Motor driver B (rear L/R) | RR IN2 | GPIO17 | |
-| RGB "eye" LED | Red | GPIO18 | |
-| RGB "eye" LED | Green | GPIO40 | |
+| RGB "eye" LED | Red | GPIO40 | |
+| RGB "eye" LED | Green | GPIO18 | |
 | RGB "eye" LED | Blue | GPIO39 | |
 | TTP223 touch | Digital in | GPIO38 | |
 
@@ -108,8 +108,8 @@ graph LR
   MCU -->|"IN1=16, IN2=15"| RL["RL Motor (Driver B)"]
   MCU -->|"IN1=10, IN2=17"| RR["RR Motor (Driver B)"]
 
-  MCU -->|GPIO18| RED["RGB LED - Red"]
-  MCU -->|GPIO40| GRN["RGB LED - Green"]
+  MCU -->|GPIO40| RED["RGB LED - Red"]
+  MCU -->|GPIO18| GRN["RGB LED - Green"]
   MCU -->|GPIO39| BLU["RGB LED - Blue"]
   MCU -->|GPIO38| TCH["TTP223 Touch"]
 ```
@@ -192,7 +192,7 @@ API keys live in `include/secrets.h` (untracked; see `secrets.h.example`).
 
 | Aspect | As built |
 |---|---|
-| Triggers | TTP223 touch (GPIO40, Stage 9) and an "Ask I.R.O.N." button in the web UI. The Section 7.2 wake word is **not** built — it needs a trained TFLite model on the device, so `VoiceAssistant::ask()` is the seam it will call |
+| Triggers | TTP223 touch (GPIO38, Stage 9) and an "Ask I.R.O.N." button in the web UI. The Section 7.2 wake word is **not** built — it needs a trained TFLite model on the device, so `VoiceAssistant::ask()` is the seam it will call |
 | Capture | 16 kHz mono, ends on ~0.9 s of silence rather than always recording the full 6 s cap; high-passed and peak-normalized before upload |
 | Upload | One PSRAM buffer holds the multipart body and the mic records straight into the middle of it, so a 6 s query costs one ~190 KB allocation and no copy |
 | STT / LLM | Groq Whisper, then Groq chat completions, both over HTTPS with certificate verification disabled (no CA store on the robot) |

@@ -99,7 +99,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Bring up the "eye" indicators independently before wiring them into any mood/state logic.
 
-1. Wire the RGB LED (R: GPIO18, G: GPIO40, B: GPIO39).
+1. Wire the RGB LED (R: GPIO40, G: GPIO18, B: GPIO39).
 2. Verify each color channel individually, then PWM-fade each channel to confirm no flicker/interference from nearby I2C or motor-driver switching noise.
 3. Draft the initial mood palette referenced in Section 2 (idle, listening, thinking, alert, etc.) as simple color/pattern definitions — implementation only, no state-machine wiring yet.
 
