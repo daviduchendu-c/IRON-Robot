@@ -48,7 +48,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Validate all 4 BO motors and both motor drivers independently, then together, before any sensor is in the loop.
 
-1. Wire Motor Driver 1 (front L/R) to GPIO10–13 and Motor Driver 2 (rear L/R) to GPIO14–17, per the pin map.
+1. Wire Motor Driver A (front L/R) to GPIO12, 11, 13, 14 and Motor Driver B (rear L/R) to GPIO16, 15, 10, 17, per the pin map.
 2. Bench-test each of the 4 BO motors individually (forward/reverse/stop) off the 6V rail — confirm no driver channel is DOA.
 3. Write a basic differential-drive test routine: same-speed forward, same-speed reverse, and skid-steer turns (left side vs. right side at differing/opposite speeds).
 4. Load-test on an actual rolling chassis (even a temporary mockup) to confirm the 6V rail doesn't sag enough under stall current to reset the ESP32-S3 — ties back to the Stage 1 rail-isolation check.
@@ -99,7 +99,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Bring up the "eye" indicators independently before wiring them into any mood/state logic.
 
-1. Wire the RGB LED (R: GPIO18, G: GPIO39, B: GPIO38).
+1. Wire the RGB LED (R: GPIO18, G: GPIO40, B: GPIO39).
 2. Verify each color channel individually, then PWM-fade each channel to confirm no flicker/interference from nearby I2C or motor-driver switching noise.
 3. Draft the initial mood palette referenced in Section 2 (idle, listening, thinking, alert, etc.) as simple color/pattern definitions — implementation only, no state-machine wiring yet.
 
@@ -124,7 +124,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Simple digital input bring-up for manual assistant activation.
 
-1. Wire the TTP223 touch sensor to GPIO40.
+1. Wire the TTP223 touch sensor to GPIO38.
 2. Confirm clean digital high/low transitions on touch with no debounce issues.
 
 **Exit criteria:** Reliable single-touch trigger events logged over serial.

@@ -72,18 +72,18 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | PCA9685 | → Servo ch 1 | — | Neck tilt |
 | PCA9685 | → Servo ch 2 | — | Hatch door |
 | PCA9685 | V+ (servo power) | — | 5V rail |
-| Motor driver 1 (front L/R) | FL IN1 | GPIO10 | |
-| Motor driver 1 (front L/R) | FL IN2 | GPIO11 | |
-| Motor driver 1 (front L/R) | FR IN1 | GPIO12 | |
-| Motor driver 1 (front L/R) | FR IN2 | GPIO13 | |
-| Motor driver 2 (rear L/R) | RL IN1 | GPIO14 | |
-| Motor driver 2 (rear L/R) | RL IN2 | GPIO15 | |
-| Motor driver 2 (rear L/R) | RR IN1 | GPIO16 | |
-| Motor driver 2 (rear L/R) | RR IN2 | GPIO17 | |
+| Motor driver A (front L/R) | FL IN1 | GPIO12 | |
+| Motor driver A (front L/R) | FL IN2 | GPIO11 | |
+| Motor driver A (front L/R) | FR IN1 | GPIO13 | |
+| Motor driver A (front L/R) | FR IN2 | GPIO14 | |
+| Motor driver B (rear L/R) | RL IN1 | GPIO16 | |
+| Motor driver B (rear L/R) | RL IN2 | GPIO15 | |
+| Motor driver B (rear L/R) | RR IN1 | GPIO10 | |
+| Motor driver B (rear L/R) | RR IN2 | GPIO17 | |
 | RGB "eye" LED | Red | GPIO18 | |
-| RGB "eye" LED | Green | GPIO39 | |
-| RGB "eye" LED | Blue | GPIO38 | |
-| TTP223 touch | Digital in | GPIO40 | |
+| RGB "eye" LED | Green | GPIO40 | |
+| RGB "eye" LED | Blue | GPIO39 | |
+| TTP223 touch | Digital in | GPIO38 | |
 
 ### Pin connection diagram
 
@@ -103,18 +103,18 @@ graph LR
   MCU -->|"WS=1, SCK=2, SD=4"| MIC["INMP441 Mic (I2S0)"]
   MCU -->|"BCLK=5, LRC=6, DIN=7"| AMP["MAX98357A Amp (I2S1)"]
 
-  MCU -->|"IN1=10, IN2=11"| FL["FL Motor (Driver 1)"]
-  MCU -->|"IN1=12, IN2=13"| FR["FR Motor (Driver 1)"]
-  MCU -->|"IN1=14, IN2=15"| RL["RL Motor (Driver 2)"]
-  MCU -->|"IN1=16, IN2=17"| RR["RR Motor (Driver 2)"]
+  MCU -->|"IN1=12, IN2=11"| FL["FL Motor (Driver A)"]
+  MCU -->|"IN1=13, IN2=14"| FR["FR Motor (Driver A)"]
+  MCU -->|"IN1=16, IN2=15"| RL["RL Motor (Driver B)"]
+  MCU -->|"IN1=10, IN2=17"| RR["RR Motor (Driver B)"]
 
   MCU -->|GPIO18| RED["RGB LED - Red"]
-  MCU -->|GPIO39| GRN["RGB LED - Green"]
-  MCU -->|GPIO38| BLU["RGB LED - Blue"]
-  MCU -->|GPIO40| TCH["TTP223 Touch"]
+  MCU -->|GPIO40| GRN["RGB LED - Green"]
+  MCU -->|GPIO39| BLU["RGB LED - Blue"]
+  MCU -->|GPIO38| TCH["TTP223 Touch"]
 ```
 
-Driver 1 handles the front motors, Driver 2 the rear motors; the left-side pair (FL+RL) and right-side pair (FR+RR) are always driven together for skid-steering, per Section 3's note on steering.
+Driver A handles the front motors, Driver B the rear motors; the left-side pair (FL+RL) and right-side pair (FR+RR) are always driven together for skid-steering, per Section 3's note on steering.
 
 ## 5. Power System
 
