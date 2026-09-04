@@ -77,6 +77,7 @@ namespace {
     width: 100%; padding: 14px; border: 2px solid transparent; border-radius: 10px;
     background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 1rem; margin-top: 6px;
   }
+  button.action.toggle.off { background: transparent; border-color: var(--accent); color: var(--accent); }
   .subtoggle { display: flex; gap: 6px; margin: 0 0 12px; }
   .subtoggle button {
     flex: 1; padding: 8px 4px; border-radius: 8px; border: 2px solid transparent;
@@ -193,6 +194,11 @@ namespace {
       <button class="swatch" style="--sw:#00ffff" onclick="presetEye('#00ffff')" title="Cyan"></button>
       <button class="swatch" style="--sw:#ffffff" onclick="presetEye('#ffffff')" title="White"></button>
     </div>
+  </div>
+
+  <div class="card">
+    <button id="eyePowerBtn" class="action toggle" onclick="toggleEyePower()">Eyes: On</button>
+    <p class="hint">Works in any mode &mdash; turns the eye LEDs off without changing the current color.</p>
   </div>
 
   <div class="card">
@@ -331,6 +337,9 @@ namespace {
     });
     document.getElementById('modeHint').innerHTML = MODE_HINTS[s.mode] || '';
     setManualControlsEnabled(s.mode === 'manual');
+    const eyePowerBtn = document.getElementById('eyePowerBtn');
+    eyePowerBtn.textContent = s.eyesOn ? 'Eyes: On' : 'Eyes: Off';
+    eyePowerBtn.classList.toggle('off', !s.eyesOn);
     if (document.activeElement.id !== 'panSlider') document.getElementById('panSlider').value = s.pan;
     if (document.activeElement.id !== 'tiltSlider') document.getElementById('tiltSlider').value = s.tilt;
   }
@@ -366,6 +375,11 @@ namespace {
   function presetEye(hex) {
     document.getElementById('eyeColor').value = hex;
     sendEye();
+  }
+
+  function toggleEyePower() {
+    fetch('/api/eye-power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !state.eyesOn }) })
+      .then(r => r.json()).then(applyState);
   }
 
   function testMic() {
@@ -464,6 +478,7 @@ namespace {
     doc["eyeR"] = robotState.eyeR;
     doc["eyeG"] = robotState.eyeG;
     doc["eyeB"] = robotState.eyeB;
+    doc["eyesOn"] = robotState.eyesOn;
     doc["distanceMm"] = robotState.lastDistanceMm;
     doc["voicePhase"] = VoiceAssistant::phaseName();
     doc["voiceBusy"] = VoiceAssistant::busy();
@@ -546,6 +561,13 @@ namespace {
     request->send(200, "application/json", stateJson());
   }
 
+  void handleEyePower(AsyncWebServerRequest* request, JsonVariant& json) {
+    bool on = json["on"] | true;
+    Serial.printf("WebUI: POST /api/eye-power on=%d (mode=%s)\n", on, modeToString(robotState.mode));
+    EyeLights::setEnabled(on);
+    request->send(200, "application/json", stateJson());
+  }
+
   void handleVoiceAsk(AsyncWebServerRequest* request) {
     Serial.println("WebUI: POST /api/voice-ask");
     // Available in every mode - the assistant owns the mic, speaker and eye LEDs for the
@@ -580,6 +602,7 @@ namespace WebUI {
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/mode", handleMode));
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/head", handleHead));
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/eye", handleEye));
+    server.addHandler(new AsyncCallbackJsonWebHandler("/api/eye-power", handleEyePower));
     server.on("/api/voice-ask", HTTP_POST, handleVoiceAsk);
     server.on("/api/mic-test", HTTP_POST, handleMicTest);
 

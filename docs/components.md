@@ -3470,9 +3470,9 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(); // default I2C address 
 #define SERVOMIN 150  // ~1ms pulse -> one end of travel
 #define SERVOMAX 600  // ~2ms pulse -> other end of travel
 
-#define NECK_PAN   0
-#define NECK_TILT  1
-#define HATCH_DOOR 2
+#define SERVO_A 0
+#define SERVO_B 1
+#define SERVO_C 2
 
 void setup() {
   pwm.begin();
@@ -3481,13 +3481,13 @@ void setup() {
 }
 
 void loop() {
-  // Sweep neck pan servo from one end to the other
+  // Sweep servo A from one end to the other
   for (int pulse = SERVOMIN; pulse <= SERVOMAX; pulse += 5) {
-    pwm.setPWM(NECK_PAN, 0, pulse); // (channel, ON count, OFF count)
+    pwm.setPWM(SERVO_A, 0, pulse); // (channel, ON count, OFF count)
     delay(15);
   }
   for (int pulse = SERVOMAX; pulse >= SERVOMIN; pulse -= 5) {
-    pwm.setPWM(NECK_PAN, 0, pulse);
+    pwm.setPWM(SERVO_A, 0, pulse);
     delay(15);
   }
 }
@@ -3607,9 +3607,9 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
 
 #define SERVOMIN 150
 #define SERVOMAX 600
-#define NECK_PAN   0
-#define NECK_TILT  1
-#define HATCH_DOOR 2
+#define SERVO_A 0
+#define SERVO_B 1
+#define SERVO_C 2
 
 void setup() {
   Wire.setSDA(4);
@@ -3621,9 +3621,9 @@ void setup() {
 }
 
 void loop() {
-  pwm.setPWM(HATCH_DOOR, 0, SERVOMAX); // open
+  pwm.setPWM(SERVO_C, 0, SERVOMAX); // sweep one way
   delay(1000);
-  pwm.setPWM(HATCH_DOOR, 0, SERVOMIN); // closed
+  pwm.setPWM(SERVO_C, 0, SERVOMIN); // sweep back
   delay(1000);
 }
 ```
@@ -3644,22 +3644,22 @@ i2c = I2C(0, scl=Pin(5), sda=Pin(4), freq=400000)
 pca = PCA9685(i2c, address=0x40)
 pca.freq(50)
 
-HATCH_DOOR = 2
+SERVO_C = 2
 SERVOMIN = 150
 SERVOMAX = 600
 
 while True:
-    pca.pwm(HATCH_DOOR, 0, SERVOMAX)  # open
+    pca.pwm(SERVO_C, 0, SERVOMAX)  # sweep one way
     time.sleep(1)
-    pca.pwm(HATCH_DOOR, 0, SERVOMIN)  # closed
+    pca.pwm(SERVO_C, 0, SERVOMIN)  # sweep back
     time.sleep(1)
 ```
 
 ### 7️⃣ Notes & Practical Tips
 
 - **Do** keep VCC (logic) and V+ (servo power) mentally and physically separate — confusing them is one of the most common PCA9685 beginner mistakes. VCC is 3.3–5 V logic only; V+ can go up to ~6 V on common breakouts and is what actually powers the servos, wired straight through to the output headers rather than through the chip's silicon.
-- **Do** size your servo power supply for **stall current**, not just running current — a servo pushed against resistance (or several servos moving at once) can draw far more current than its idle/no-load spec sheet number suggests. This project's known open item is exactly this: confirming the 5V boost converter has enough headroom for 3 servos' combined stall current, especially if the hatch door and neck move simultaneously.
-- **Don't** forget external I2C pull-ups when this chip shares a bus with another device (like the VL53L0X here) — see the shared I2C explanation in that section.
+- **Do** size your servo power supply for **stall current**, not just running current — a servo pushed against resistance (or several servos moving at once) can draw far more current than its idle/no-load spec sheet number suggests. This is exactly the kind of headroom check worth doing before wiring up any multi-servo PCA9685 build (I.R.O.N. itself sidesteps this specific issue for the PCA9685 by not using one — its two neck servos run off direct GPIO PWM instead — but the same stall-current sizing discipline still applies to its 5V servo rail).
+- **Don't** forget external I2C pull-ups when this chip shares a bus with another device (like a VL53L0X) — see the shared I2C explanation in that section.
 - **Address conflicts:** the default address is `0x40`; if you add a second PCA9685 board, solder-bridge its A0–A5 address pads to give it a distinct address before wiring it onto the same bus, otherwise both boards will respond to the same commands.
 - **Calibrate per servo:** the `SERVOMIN`/`SERVOMAX` pulse-count constants in the example code are only starting points — every physical servo model (and sometimes every individual unit) has a slightly different usable pulse-width range; feeding a value outside a servo's real range can grind its gears against a mechanical stop.
 - **Timing/frequency:** most analog hobby servos expect ~50 Hz; changing `setPWMFreq()`/`freq()` affects *all 16 channels at once* since they share one internal oscillator/prescaler — you cannot run different channels at different frequencies on one chip.
@@ -3690,18 +3690,18 @@ while True:
 | Best for | Many servos/LEDs, projects that want to add more channels later, projects also short on usable GPIOs | One or two servos/LEDs, very simple projects, or when avoiding extra parts/I2C wiring matters most |
 | Feedback/current limiting | None (see Section 8) | None either, but simpler to reason about since there's one fewer component in the signal path |
 
-**Recommendation:** use the PCA9685 whenever a project needs more than a couple of servos or PWM-driven outputs, or when the microcontroller's limited PWM pins/timers are already committed elsewhere — exactly why I.R.O.N. uses one for its three servos while keeping the ESP32-S3's own pins free for the I2C bus and other peripherals. Stick with direct MCU PWM pins for the simplest one- or two-servo projects where adding another component isn't worth the wiring.
+**Recommendation:** use the PCA9685 whenever a project needs more than a couple of servos or PWM-driven outputs, or when the microcontroller's limited PWM pins/timers are already committed elsewhere. Stick with direct MCU PWM pins for the simplest one- or two-servo projects where adding another component isn't worth the wiring — I.R.O.N. itself is exactly this second case: with only two neck servos to drive, it uses the ESP32-S3's own GPIO8/GPIO9 hardware PWM directly (see the Micro Servo Motor section) rather than adding a PCA9685 and an I2C bus it doesn't otherwise need.
 
 ### 🔟 Demo Project Ideas
 
-1. **Multi-servo pan/tilt camera or sensor mount** — the exact mechanism this project uses for its VL53L0X-carrying neck (channels 0 and 1).
+1. **Multi-servo pan/tilt camera or sensor mount** — a common use of channels 0 and 1 on a PCA9685-driven pan/tilt head, similar in spirit to I.R.O.N.'s neck (though I.R.O.N.'s own neck servos run off direct GPIO PWM, not a PCA9685).
 2. **8+ servo hexapod or quadruped leg test rig** — a natural next step once you're comfortable commanding many channels from one I2C bus.
 3. **LED brightness/color-fade bank** — since the chip's original purpose was LED dimming, drive several LEDs' brightness (or an RGB strip's individual channels) instead of servos, using the same PWM concepts.
 4. **Multi-joint robotic arm** — several servo joints, all controlled from one microcontroller and one I2C bus, with each joint calibrated to its own SERVOMIN/SERVOMAX range.
-5. **Animatronic prop (moving eyes, jaw, or hatch doors)** — directly related to I.R.O.N.'s hatch-door servo; expand it to blinking eyes or a moving jaw for a more expressive robot face.
+5. **Animatronic prop (moving eyes, jaw, or hatch doors)** — a popular category of PCA9685 project; expand it to blinking eyes or a moving jaw for a more expressive robot face.
 6. **Servo-driven analog gauge/dial display bank** — repurpose several channels to sweep needle-style gauges for a fun retro-dashboard effect.
 
-**Summary:** the PCA9685 is best used any time a project needs to control several servos or PWM-driven devices (LEDs, etc.) from a microcontroller that has few spare PWM pins or little spare CPU time for software PWM — which is precisely why I.R.O.N. uses one to run its neck pan, neck tilt, and hatch-door servos over the same I2C bus as its distance sensor. It's a great next step for beginners moving beyond one or two direct-pin servos, but go in understanding it provides zero position feedback or current protection: budget a properly-sized, separate power supply for V+ (and actually verify stall-current headroom, as this project still needs to confirm on its 5V rail) rather than assuming any USB or logic supply will do.
+**Summary:** the PCA9685 is best used any time a project needs to control several servos or PWM-driven devices (LEDs, etc.) from a microcontroller that has few spare PWM pins or little spare CPU time for software PWM. It's a great next step for beginners moving beyond one or two direct-pin servos, but go in understanding it provides zero position feedback or current protection: budget a properly-sized, separate power supply for V+ (and actually verify stall-current headroom) rather than assuming any USB or logic supply will do. I.R.O.N. itself does not use a PCA9685 — with only two neck servos, it drives them directly from the ESP32-S3's own GPIO8/GPIO9 hardware PWM instead — but the chip remains a solid choice the moment a project's servo/PWM-channel count grows past what the host microcontroller's own pins can comfortably cover.
 
 
 ---

@@ -70,9 +70,10 @@ void loop() {
   switch (robotState.mode) {
     case RobotMode::AUTONOMOUS:
       // Motor whine swamps the mic (Implementation.md Stage 8 step 4), so the drive base
-      // holds still for the couple of seconds a query is being recorded, then resumes.
-      if (listening) Drive::stop();
-      else AutonomousDrive::tick();
+      // holds still for the couple of seconds a query is being recorded. Pausing the
+      // state machine also preserves any reverse/pivot time still owed.
+      AutonomousDrive::setPaused(listening);
+      if (!listening) AutonomousDrive::tick();
       break;
 
     case RobotMode::STATIC_SHOW:

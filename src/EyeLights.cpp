@@ -17,15 +17,21 @@ namespace {
     ledcAttachPin(pin, channel);
   }
 
-  void writeColor(uint8_t r, uint8_t g, uint8_t b) {
+  // Always drives the physical LEDs, bypassing the enabled/disabled switch - only
+  // writeColor() below should decide whether that's the real color or black.
+  void writePhysical(uint8_t r, uint8_t g, uint8_t b) {
     // Red and green are swapped at the point of output: callers still pass/read
     // r as red and g as green, but the physical R and G channels are crossed.
     ledcWrite(CH_R, g);
     ledcWrite(CH_G, r);
     ledcWrite(CH_B, b);
+  }
+
+  void writeColor(uint8_t r, uint8_t g, uint8_t b) {
     robotState.eyeR = r;
     robotState.eyeG = g;
     robotState.eyeB = b;
+    writePhysical(robotState.eyesOn ? r : 0, robotState.eyesOn ? g : 0, robotState.eyesOn ? b : 0);
   }
 }
 
@@ -47,4 +53,11 @@ namespace EyeLights {
   bool isLocked() { return locked; }
 
   void setColorLocked(uint8_t r, uint8_t g, uint8_t b) { writeColor(r, g, b); }
+
+  void setEnabled(bool enabled) {
+    robotState.eyesOn = enabled;
+    writePhysical(enabled ? robotState.eyeR : 0, enabled ? robotState.eyeG : 0, enabled ? robotState.eyeB : 0);
+  }
+
+  bool isEnabled() { return robotState.eyesOn; }
 }

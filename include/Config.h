@@ -25,6 +25,9 @@ namespace Config {
 
   // Obstacle avoidance (Implementation.md Stage 5) - tune against real clutter
   constexpr int OBSTACLE_THRESHOLD_MM = 250;
+  constexpr uint8_t OBSTACLE_CONFIRM_READINGS = 2; // reject one-off ultrasonic spikes
+  constexpr unsigned long OBSTACLE_SAMPLE_MS = 60; // HC-SR04 needs time between pings
+  constexpr unsigned long AVOID_SETTLE_MS = 100;   // stop before reversing the motors
   constexpr unsigned long AVOID_REVERSE_MS = 400;
   constexpr unsigned long AVOID_PIVOT_MS = 500;
   constexpr int AUTO_DRIVE_SPEED = 160; // 0-255

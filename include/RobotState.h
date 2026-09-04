@@ -9,6 +9,7 @@ struct RobotState {
   int panDeg = 90;
   int tiltDeg = 90;
   uint8_t eyeR = 0, eyeG = 120, eyeB = 255;
+  bool eyesOn = true;
   int lastDistanceMm = -1;
 };
 
