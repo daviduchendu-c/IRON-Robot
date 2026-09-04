@@ -77,7 +77,6 @@ namespace {
     width: 100%; padding: 14px; border: 2px solid transparent; border-radius: 10px;
     background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 1rem; margin-top: 6px;
   }
-  button.toggle.on { background: transparent; border-color: var(--accent); color: var(--accent); }
   .subtoggle { display: flex; gap: 6px; margin: 0 0 12px; }
   .subtoggle button {
     flex: 1; padding: 8px 4px; border-radius: 8px; border: 2px solid transparent;
@@ -162,8 +161,6 @@ namespace {
       <button class="dpadBtn" id="dpadBack">&#9660;</button>
     </div>
 
-    <button id="hatchBtn" class="action toggle" onclick="toggleHatch()">Open Hatch</button>
-
     <div class="subtoggle" id="headControlToggle">
       <button id="headModeSliders" class="active" onclick="setHeadControl('sliders')">Sliders</button>
       <button id="headModeDrag" onclick="setHeadControl('drag')">Joystick</button>
@@ -199,11 +196,6 @@ namespace {
   </div>
 
   <div class="card">
-    <button id="voiceHatchBtn" class="action" onclick="voiceHatch()" disabled>Open Hatch (voice-command test)</button>
-    <p class="hint">Autonomous-only &mdash; stands in for the cloud voice pipeline until it's wired up; hatch auto-closes after a few seconds.</p>
-  </div>
-
-  <div class="card">
     <button id="micTestBtn" class="action" onclick="testMic()">Test Mic (Loopback)</button>
     <p class="hint">Records ~2s then plays it back through the speaker &mdash; listen for it on the robot itself. Works in any mode.</p>
   </div>
@@ -220,7 +212,7 @@ namespace {
   }
   applyTheme(localStorage.getItem('iron-theme') || 'light');
 
-  let state = { mode: 'manual', hatchOpen: false };
+  let state = { mode: 'manual' };
   let ws;
 
   function connect() {
@@ -339,10 +331,6 @@ namespace {
     });
     document.getElementById('modeHint').innerHTML = MODE_HINTS[s.mode] || '';
     setManualControlsEnabled(s.mode === 'manual');
-    document.getElementById('voiceHatchBtn').disabled = s.mode !== 'autonomous';
-    const hatchBtn = document.getElementById('hatchBtn');
-    hatchBtn.textContent = s.hatchOpen ? 'Close Hatch' : 'Open Hatch';
-    hatchBtn.classList.toggle('on', s.hatchOpen);
     if (document.activeElement.id !== 'panSlider') document.getElementById('panSlider').value = s.pan;
     if (document.activeElement.id !== 'tiltSlider') document.getElementById('tiltSlider').value = s.tilt;
   }
@@ -350,15 +338,6 @@ namespace {
   function setMode(m) {
     fetch('/api/mode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: m }) })
       .then(r => r.json()).then(applyState);
-  }
-
-  function toggleHatch() {
-    fetch('/api/hatch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ open: !state.hatchOpen }) })
-      .then(r => r.json()).then(applyState);
-  }
-
-  function voiceHatch() {
-    fetch('/api/voice-hatch', { method: 'POST' }).then(r => r.json()).then(applyState);
   }
 
   let headTimer = null;
@@ -480,7 +459,6 @@ namespace {
   String stateJson() {
     JsonDocument doc;
     doc["mode"] = modeToString(robotState.mode);
-    doc["hatchOpen"] = robotState.hatchOpen;
     doc["pan"] = robotState.panDeg;
     doc["tilt"] = robotState.tiltDeg;
     doc["eyeR"] = robotState.eyeR;
@@ -539,18 +517,6 @@ namespace {
     request->send(200, "application/json", stateJson());
   }
 
-  void handleHatch(AsyncWebServerRequest* request, JsonVariant& json) {
-    bool open = json["open"] | false;
-    Serial.printf("WebUI: POST /api/hatch open=%d (mode=%s)\n", open, modeToString(robotState.mode));
-    if (robotState.mode != RobotMode::MANUAL) {
-      Serial.println("WebUI: /api/hatch rejected - not in Manual mode");
-      request->send(409, "text/plain", "hatch is manual-only while Manual mode is active");
-      return;
-    }
-    ServoRig::setHatch(open);
-    request->send(200, "application/json", stateJson());
-  }
-
   void handleHead(AsyncWebServerRequest* request, JsonVariant& json) {
     Serial.printf("WebUI: POST /api/head pan=%s tilt=%s (mode=%s)\n",
                   json["pan"].is<int>() ? String(json["pan"].as<int>()).c_str() : "-",
@@ -577,17 +543,6 @@ namespace {
       return;
     }
     EyeLights::setColor(json["r"] | robotState.eyeR, json["g"] | robotState.eyeG, json["b"] | robotState.eyeB);
-    request->send(200, "application/json", stateJson());
-  }
-
-  void handleVoiceHatch(AsyncWebServerRequest* request) {
-    Serial.printf("WebUI: POST /api/voice-hatch (mode=%s)\n", modeToString(robotState.mode));
-    if (robotState.mode != RobotMode::AUTONOMOUS) {
-      Serial.println("WebUI: /api/voice-hatch rejected - not in Autonomous mode");
-      request->send(409, "text/plain", "voice hatch trigger is only active in Autonomous mode");
-      return;
-    }
-    AutonomousDrive::triggerVoiceHatch();
     request->send(200, "application/json", stateJson());
   }
 
@@ -623,10 +578,8 @@ namespace WebUI {
     });
 
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/mode", handleMode));
-    server.addHandler(new AsyncCallbackJsonWebHandler("/api/hatch", handleHatch));
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/head", handleHead));
     server.addHandler(new AsyncCallbackJsonWebHandler("/api/eye", handleEye));
-    server.on("/api/voice-hatch", HTTP_POST, handleVoiceHatch);
     server.on("/api/voice-ask", HTTP_POST, handleVoiceAsk);
     server.on("/api/mic-test", HTTP_POST, handleMicTest);
 

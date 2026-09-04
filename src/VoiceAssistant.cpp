@@ -14,7 +14,6 @@
 #include "EyeLights.h"
 #include "Mic.h"
 #include "RobotState.h"
-#include "ServoRig.h"
 #include "Speaker.h"
 #include "secrets.h"
 
@@ -41,8 +40,6 @@ namespace {
   volatile VoiceAssistant::Phase currentPhase = VoiceAssistant::Phase::IDLE;
   volatile bool sessionRunning = false;
   volatile unsigned long latencyMs = 0;
-  volatile bool openHatchIntent = false;
-  volatile bool closeHatchIntent = false;
 
   // ask() can be called from the async web server task and from loop() (touch), so the
   // "is a session already running" test and the claim have to be one atomic step.
@@ -167,7 +164,7 @@ namespace {
     size_t pos_ = 0;
   };
 
-  bool postForString(const char* url, const char* contentType,
+  bool postForString(const char* serviceName, const char* url, const char* contentType,
                      const char* authHeader, const String& authValue,
                      const uint8_t* body, size_t bodyLen, String& out) {
     WiFiClientSecure client;
@@ -176,7 +173,9 @@ namespace {
     HTTPClient http;
     configureHttp(http);
     if (!http.begin(client, url)) {
-      Serial.printf("Voice: http.begin failed for %s\n", url);
+      // Gemini authenticates in the query string, so never print the URL here: doing
+      // so would copy the API key into serial logs on an initialization failure.
+      Serial.printf("Voice: http.begin failed for %s\n", serviceName);
       return false;
     }
     http.addHeader("Content-Type", contentType);
@@ -187,14 +186,16 @@ namespace {
     MemoryStream bodyStream(body, bodyLen);
     const int status = http.sendRequest("POST", &bodyStream, bodyLen);
     if (status <= 0) {
-      Serial.printf("Voice: POST %s failed: %s\n", url, http.errorToString(status).c_str());
+      Serial.printf("Voice: POST to %s failed: %s\n", serviceName,
+                    http.errorToString(status).c_str());
       http.end();
       return false;
     }
     out = http.getString();
     http.end();
     if (status != HTTP_CODE_OK) {
-      Serial.printf("Voice: %s -> HTTP %d: %s\n", url, status, out.substring(0, 240).c_str());
+      Serial.printf("Voice: %s -> HTTP %d: %s\n", serviceName, status,
+                    out.substring(0, 240).c_str());
       return false;
     }
     return true;
@@ -255,7 +256,7 @@ namespace {
     String payload;
     const String url = String(Config::GEMINI_API_BASE) + Config::GEMINI_MODEL +
                        ":generateContent?key=" + GEMINI_API_KEY;
-    const bool posted = postForString(url.c_str(), "application/json", nullptr, String(),
+    const bool posted = postForString("Gemini", url.c_str(), "application/json", nullptr, String(),
                                       body, bodyLen, payload);
     free(body);
     if (!posted) return false;
@@ -269,6 +270,10 @@ namespace {
       return false;
     }
     const char* resultJson = doc["candidates"][0]["content"]["parts"][0]["text"] | "";
+    if (resultJson[0] == '\0') {
+      Serial.println("Voice: Gemini returned no answer (the request may have been safety-filtered)");
+      return false;
+    }
     JsonDocument result;
     if (deserializeJson(result, resultJson) != DeserializationError::Ok) {
       Serial.println("Voice: Gemini result did not contain the requested JSON");
@@ -358,19 +363,6 @@ namespace {
     return sink.bytes > 0;
   }
 
-  // ---- Intents ---------------------------------------------------------------
-  // Keyword matching on the transcript, not a second LLM round-trip: docs/Iron.md
-  // Section 9.2 only asks for the hatch trigger, and matching locally costs no extra
-  // latency or tokens. The spoken answer is unaffected - I.R.O.N. still replies.
-  void queueIntents(const String& text) {
-    String t = text;
-    t.toLowerCase();
-    const bool aboutHatch = t.indexOf("hatch") >= 0 || t.indexOf("compartment") >= 0;
-    if (!aboutHatch) return;
-    if (t.indexOf("close") >= 0 || t.indexOf("shut") >= 0) closeHatchIntent = true;
-    else if (t.indexOf("open") >= 0) openHatchIntent = true;
-  }
-
   // ---- Session ---------------------------------------------------------------
   void setPhase(VoiceAssistant::Phase p) { currentPhase = p; }
 
@@ -433,7 +425,6 @@ namespace {
     }
     Serial.printf("Voice: heard \"%s\" (Gemini %lums)\n", question.c_str(), geminiMs);
     setText(transcriptText, question);
-    queueIntents(question);
 
     Serial.printf("Voice: reply \"%s\"\n", spoken.c_str());
     setText(replyText, spoken);
@@ -571,23 +562,6 @@ namespace VoiceAssistant {
       paintPhase(currentPhase);
     }
     paintedPhase = currentPhase;
-
-    // Servo work is queued by the pipeline task and executed here: the pipeline task
-    // never touches the I2C bus, so only loop() ever talks to the PCA9685 on it.
-    if (openHatchIntent) {
-      openHatchIntent = false;
-      if (robotState.mode == RobotMode::STATIC_SHOW) {
-        Serial.println("VoiceAssistant: hatch intent ignored - Static mode holds the hatch closed");
-      } else {
-        Serial.println("VoiceAssistant: voice intent -> open hatch");
-        ServoRig::openHatchTimed(Config::HATCH_AUTO_CLOSE_MS);
-      }
-    }
-    if (closeHatchIntent) {
-      closeHatchIntent = false;
-      Serial.println("VoiceAssistant: voice intent -> close hatch");
-      ServoRig::setHatch(false);
-    }
   }
 
   bool busy() { return sessionRunning; }

@@ -1,8 +1,8 @@
 #pragma once
 
-// I2C bus (PCA9685 @0x40) - docs/Iron.md Section 4
-constexpr int PIN_I2C_SDA = 8;
-constexpr int PIN_I2C_SCL = 9;
+// Pan/tilt servos - direct PWM, docs/Iron.md Section 4
+constexpr int PIN_SERVO_PAN = 8;
+constexpr int PIN_SERVO_TILT = 9;
 
 // HC-SR04 ultrasonic distance sensor (head pan/tilt bracket) - docs/Iron.md Section 4
 constexpr int PIN_ULTRASONIC_TRIG = 41;

@@ -9,12 +9,10 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <Wire.h>
 
 #include "Config.h"
 #include "EyeLights.h"
 #include "Mic.h"
-#include "Pins.h"
 #include "RobotState.h"
 #include "ServoRig.h"
 #include "Speaker.h"
@@ -72,7 +70,6 @@ void setup() {
 
   connectWiFi();
 
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   robotState.mode = RobotMode::MANUAL;
   ServoRig::begin();
   EyeLights::begin();
@@ -91,7 +88,6 @@ void setup() {
 
 void loop() {
   VoiceAssistant::tick();
-  ServoRig::tick();
   printResult();
 
   if (Serial.available()) {

@@ -11,9 +11,8 @@
 // avoiding obstacles throughout, which is Stage 13's non-blocking requirement.
 //
 // That task deliberately touches only I2S, the phase flag and the network. It never
-// touches the I2C bus (used by loop() to talk to the PCA9685) and never paints
-// the LEDs: anything that has to move a servo is queued as an intent, and the phase
-// LEDs are drawn by tick() on the main loop.
+// touches the servos or paints the LEDs directly - the phase LEDs are drawn by
+// tick() on the main loop.
 namespace VoiceAssistant {
   enum class Phase : uint8_t { IDLE, LISTENING, THINKING, SPEAKING, FAILED };
 

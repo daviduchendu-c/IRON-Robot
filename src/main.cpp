@@ -1,6 +1,5 @@
 #include <Arduino.h>
 #include <WiFi.h>
-#include <Wire.h>
 
 #include "AutonomousDrive.h"
 #include "Config.h"
@@ -45,7 +44,6 @@ namespace {
 
 void setup() {
   Serial.begin(115200);
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 
   Drive::begin();
   ServoRig::begin();
@@ -66,7 +64,6 @@ void loop() {
 
   TouchTrigger::tick();
   VoiceAssistant::tick();
-  ServoRig::tick();
 
   const bool listening = VoiceAssistant::phase() == VoiceAssistant::Phase::LISTENING;
 

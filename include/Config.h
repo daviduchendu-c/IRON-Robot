@@ -8,14 +8,10 @@ namespace Config {
   constexpr int MOTOR_PWM_FREQ = 20000; // above audible range
   constexpr int MOTOR_PWM_RESOLUTION = 8; // 0-255 duty
 
-  // PCA9685 servos
-  constexpr uint8_t PCA9685_ADDR = 0x40;
-  constexpr int SERVO_PWM_FREQ = 60;
-  constexpr int SERVO_PULSE_MIN = 150; // ~0.5ms @ 50Hz/4096 ticks - calibrate per servo
-  constexpr int SERVO_PULSE_MAX = 625; // ~2.5ms @ 50Hz/4096 ticks - calibrate per servo
-  constexpr int PCA_CH_PAN = 0;
-  constexpr int PCA_CH_TILT = 1;
-  constexpr int PCA_CH_HATCH = 2;
+  // Pan/tilt servos - direct PWM via ESP32Servo, calibrate per servo if the horn
+  // doesn't land square at the commanded angle
+  constexpr int SERVO_PULSE_MIN_US = 500;  // ~0deg pulse width
+  constexpr int SERVO_PULSE_MAX_US = 2500; // ~180deg pulse width
 
   // Set true, flash, and power up to hold every servo at 90deg so horns/linkages can be mounted
   // at their mechanical center. Set back to false and reflash for normal operation afterward.
@@ -26,9 +22,6 @@ namespace Config {
   constexpr int PAN_MAX_DEG = 160;
   constexpr int TILT_MIN_DEG = 40;
   constexpr int TILT_MAX_DEG = 140;
-  constexpr int HATCH_CLOSED_DEG = 0;
-  constexpr int HATCH_OPEN_DEG = 90;
-  constexpr unsigned long HATCH_AUTO_CLOSE_MS = 8000;
 
   // Obstacle avoidance (Implementation.md Stage 5) - tune against real clutter
   constexpr int OBSTACLE_THRESHOLD_MM = 250;
@@ -90,11 +83,10 @@ namespace Config {
   constexpr int VOICE_MAX_REPLY_TOKENS = 160;  // includes transcript + reply JSON
   constexpr float VOICE_TEMPERATURE = 0.6f;
   constexpr const char* VOICE_PERSONA =
-      "You are I.R.O.N., a small four-wheeled robot with a pan/tilt head, glowing eye LEDs "
-      "and a hidden compartment behind a motorized hatch. Your answer is spoken aloud through "
-      "a tiny speaker, so reply in at most two short sentences of plain conversational text - "
-      "no lists, markdown, emoji or stage directions. If you are asked to do something you "
-      "cannot do, say so briefly instead of pretending.";
+      "You are I.R.O.N., a small four-wheeled robot with a pan/tilt head and glowing eye LEDs. "
+      "Your answer is spoken aloud through a tiny speaker, so reply in at most two short "
+      "sentences of plain conversational text - no lists, markdown, emoji or stage directions. "
+      "If you are asked to do something you cannot do, say so briefly instead of pretending.";
 
   // ElevenLabs streaming TTS. pcm_16000 arrives as raw 16-bit mono PCM at exactly the
   // speaker's I2S rate, so it goes straight to the amp with no decoding step - the

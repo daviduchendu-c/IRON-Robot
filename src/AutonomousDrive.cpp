@@ -7,7 +7,6 @@
 #include "EyeLights.h"
 #include "ObstacleSensor.h"
 #include "RobotState.h"
-#include "ServoRig.h"
 
 namespace {
   enum class State { DRIVING, REVERSING, PIVOTING };
@@ -60,11 +59,5 @@ namespace AutonomousDrive {
         }
         break;
     }
-  }
-
-  void triggerVoiceHatch() {
-    // ServoRig owns the auto-close timer (ticked from loop()), so the voice pipeline's
-    // real "open the hatch" intent and this test trigger behave identically.
-    ServoRig::openHatchTimed(Config::HATCH_AUTO_CLOSE_MS);
   }
 }
