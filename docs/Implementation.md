@@ -11,7 +11,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 - Order all components from Section 3 (BOM), including a spare RGB LED and one spare BO motor (common failure point).
 - Confirm the ESP32-S3-WROOM-1 N16R8 module specifically (16MB flash / 8MB PSRAM) — not a generic S3 dev board, since GPIO33–37 are reserved for PSRAM per the pinout table.
 - Print or laminate the pinout table (Section 4) for bench reference; wire mislabeling here is the most common cause of early rework.
-- Bench tools needed: multimeter, USB-C cable for flashing, bench power supply (to avoid draining the Li-ion pack during early bring-up), logic-level I2C scanner sketch.
+- Bench tools needed: multimeter, USB-C cable for flashing, bench power supply (to avoid draining the Li-ion pack during early bring-up).
 
 **Exit criteria:** All parts on hand and visually inspected (no DOA modules); pinout reference printed.
 
@@ -33,14 +33,13 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 ## Stage 2 — Core Controller Bring-Up
 
-**Goal:** Get the ESP32-S3 flashing, booting, and talking over I2C before adding any peripheral that depends on it.
+**Goal:** Get the ESP32-S3 flashing and booting before adding any peripheral that depends on it.
 
 1. Flash a minimal "hello world" sketch over USB (GPIO43/44 reserved for UART0 — don't repurpose).
 2. Verify boot strapping pins (GPIO0, GPIO3, GPIO45, GPIO46) are left untouched by any wiring — confirm board still enters flash mode via BOOT button after full harness is connected in later stages.
-3. Bring up the shared I2C bus (SDA GPIO8 / SCL GPIO9) with a bus scanner sketch — at this stage, nothing is on the bus yet, so this just confirms the pins are usable and not shorted.
-4. Power the ESP32-S3 from the 5V rail (not USB) and confirm clean boot — this is the first real integration point with Stage 1.
+3. Power the ESP32-S3 from the 5V rail (not USB) and confirm clean boot — this is the first real integration point with Stage 1.
 
-**Exit criteria:** Board boots reliably from the 5V rail, re-enters flash mode on demand, I2C bus scanner runs without bus lockup.
+**Exit criteria:** Board boots reliably from the 5V rail, re-enters flash mode on demand.
 
 ---
 
@@ -82,16 +81,16 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 ---
 
-## Stage 6 — Animatronics (PCA9685 + Servos)
+## Stage 6 — Animatronics (Pan/Tilt Servos)
 
-**Goal:** Bring up neck pan/tilt and the hatch door mechanism independently of drive and sensing.
+**Goal:** Bring up neck pan/tilt independently of drive and sensing.
 
-1. Wire the PCA9685 onto the shared I2C bus (addr 0x40) with V+ fed from the 5V rail.
-2. Attach and individually sweep-test each servo: channel 0 (neck pan), channel 1 (neck tilt), channel 2 (hatch door).
-3. Measure each servo's stall current draw with a multimeter while holding it against a light mechanical stop — this directly informs the open item in Section 8 (confirming the 5V rail can carry servo stall current *plus* ESP32/mic/amp/PCA9685 logic load simultaneously).
-4. Define soft end-stops in firmware for pan/tilt (to protect the neck mechanism) and for the hatch (open/closed positions).
+1. Wire the two servos directly to GPIO8 (neck pan) and GPIO9 (neck tilt), with V+ fed from the 5V rail.
+2. Attach and individually sweep-test each servo using the ESP32Servo library's hardware PWM (LEDC) output.
+3. Measure each servo's stall current draw with a multimeter while holding it against a light mechanical stop — this directly informs the open item in Section 8 (confirming the 5V rail can carry servo stall current *plus* ESP32/mic/amp logic load simultaneously).
+4. Define soft end-stops in firmware for pan/tilt to protect the neck mechanism.
 
-**Exit criteria:** All 3 servos move smoothly to commanded positions; measured worst-case combined stall current is within the 5V boost converter's rated headroom (close out the Section 8 open item here, not deferred further).
+**Exit criteria:** Both servos move smoothly to commanded positions; measured worst-case combined stall current is within the 5V boost converter's rated headroom (close out the Section 8 open item here, not deferred further).
 
 ---
 
@@ -100,7 +99,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 **Goal:** Bring up the "eye" indicators independently before wiring them into any mood/state logic.
 
 1. Wire the RGB LED (R: GPIO40, G: GPIO18, B: GPIO39).
-2. Verify each color channel individually, then PWM-fade each channel to confirm no flicker/interference from nearby I2C or motor-driver switching noise.
+2. Verify each color channel individually, then PWM-fade each channel to confirm no flicker/interference from nearby servo-PWM or motor-driver switching noise.
 3. Draft the initial mood palette referenced in Section 2 (idle, listening, thinking, alert, etc.) as simple color/pattern definitions — implementation only, no state-machine wiring yet.
 
 **Exit criteria:** All discrete mood colors/patterns render correctly and repeatably on command.
@@ -177,8 +176,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 1. Build a central state machine with at least: idle, driving, obstacle-avoiding, listening, thinking, speaking, alert.
 2. Map each state to: an LED expression (Stage 7), a head pan/tilt gesture (Stage 6), and permitted drive behavior (Stages 3/5/12).
-3. Wire the hatch door (Stage 6, channel 2) to whatever trigger the product design calls for (e.g., a specific voice command or touch pattern) to reveal the hidden compartment.
-4. Confirm state transitions are non-blocking — e.g., the robot shouldn't freeze mid-drive while waiting on a cloud LLM response; this is the main integration risk given the Stage 11 latency budget.
+3. Confirm state transitions are non-blocking — e.g., the robot shouldn't freeze mid-drive while waiting on a cloud LLM response; this is the main integration risk given the Stage 11 latency budget.
 
 **Exit criteria:** All states transition correctly in response to real triggers (voice, touch, obstacle, phone command), with no subsystem blocking another.
 
@@ -189,7 +187,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 **Goal:** Move electronics from bench harness into the final chassis.
 
 1. Mount drive motors, wheels, and both motor drivers into the chassis; re-run the Stage 3 drive test post-assembly (wiring often shifts during mounting).
-2. Mount the neck pan/tilt assembly and hatch mechanism; re-run Stage 6 sweep tests for mechanical binding.
+2. Mount the neck pan/tilt assembly; re-run Stage 6 sweep tests for mechanical binding.
 3. Mount the ultrasonic sensor at final head position and re-run Stage 4 characterization if the head geometry changed since the bench test.
 4. Route wiring to keep motor-driver leads away from the mic/I2S lines (noise mitigation, revisit if Stage 8 flagged issues).
 5. Final-mount the battery pack with the protection circuit accessible for inspection.
@@ -202,7 +200,7 @@ Companion build plan to the I.R.O.N. (Interactive Road Obstacle Navigator) PRD. 
 
 **Goal:** Exercise the complete product end-to-end as a single unit, on battery, with Wi-Fi on.
 
-1. Run a combined test script: autonomous driving with live obstacle avoidance, interrupted by a touch-activated voice query, followed by a phone-control override, followed by hatch trigger.
+1. Run a combined test script: autonomous driving with live obstacle avoidance, interrupted by a touch-activated voice query, followed by a phone-control override.
 2. Confirm power draw across simultaneous worst-case load (motors stalling + servos moving + audio playing) doesn't brown out either rail — final check against the Stage 1/6 rail-isolation work and the Section 8 open item.
 3. Run on battery only (no bench supply) for a full charge-to-depletion cycle to validate real-world runtime and confirm the TP4056 dual-module charging (Stage 1) recharges correctly afterward.
 

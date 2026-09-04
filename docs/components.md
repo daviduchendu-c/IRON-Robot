@@ -10,7 +10,7 @@ A hands-on, beginner-to-intermediate electronics/robotics teaching reference for
 2. [3.7V Li-ion Cell](#component-a-37v-li-ion-cell-18650-class-cylindrical-cell) — battery
 3. [TP4056 Li-ion Charging Module](#component-b-tp4056-li-ion-charging-module) — charger
 4. [Boost Converter Module (5V/6V)](#generic-adjustable-dc-dc-boost-step-up-converter-module-mt3608-class) — power regulation
-5. [Micro Servo Motor](#micro-servo-motor-sg90-class-hobby-servo) — neck pan/tilt, hatch
+5. [Micro Servo Motor](#micro-servo-motor-sg90-class-hobby-servo) — neck pan/tilt
 6. [BO/TT Gear Motor](#bott-gear-motor-brushed-dc-gear-motor) — drive wheels
 7. [MX1508 / L298N-mini Dual H-Bridge Driver](#mx1508-l298n-mini--dual-h-bridge-dc-motor-driver-module) — motor driver
 8. [VL53L0X Time-of-Flight Sensor](#vl53l0x--time-of-flight-laser-distance-sensor) — obstacle sensing
@@ -1607,7 +1607,7 @@ Combined, worst-case simultaneous draw from the battery could be on the order of
 
 I.R.O.N. (Interactive Road Obstacle Navigator) uses two fundamentally different kinds of motors, and beginners very often confuse them because both are "small motors that spin something." They are not interchangeable, and understanding *why* they're different is one of the most useful lessons in hobby robotics:
 
-- The **micro servo motor** (an SG90-class hobby servo) is a **positional** actuator. Tell it an angle, and it goes there and holds. It powers the neck pan, neck tilt, and hatch-door mechanisms — anywhere I.R.O.N. needs to point or hold something at a specific angle.
+- The **micro servo motor** (an SG90-class hobby servo) is a **positional** actuator. Tell it an angle, and it goes there and holds. It powers the neck pan and neck tilt mechanisms — anywhere I.R.O.N. needs to point or hold something at a specific angle.
 - The **BO/TT gear motor** is a **continuous-rotation** actuator. Tell it a direction and a speed, and it spins that way indefinitely — it has no idea what angle it's at. It powers all four drive wheels.
 
 Servos know where they are (closed-loop position control) but can't spin forever. Gear motors can spin forever but have no idea where they are (open-loop, no feedback at all). Keep that contrast in mind as you read — it explains almost every design decision in this document.
@@ -1622,7 +1622,7 @@ A micro servo is a small, self-contained actuator that rotates a shaft (called t
 
 **What it does, simply:** you send it a pulse that says "go to 45 degrees," and a few tens of milliseconds later, the shaft is at 45 degrees and staying there, resisting anything that tries to push it away (up to its torque limit).
 
-**Typical use cases:** camera pan/tilt mounts, robot arm joints, RC car steering, control surfaces on RC planes and boats (ailerons, rudders, throttle linkages), animatronics (eyes, jaws, ears), small hatch/door/flap mechanisms, and — in this project — the neck pan axis, neck tilt axis, and the hatch-door actuator.
+**Typical use cases:** camera pan/tilt mounts, robot arm joints, RC car steering, control surfaces on RC planes and boats (ailerons, rudders, throttle linkages), animatronics (eyes, jaws, ears), small hatch/door/flap mechanisms, and — in this project — the neck pan axis and neck tilt axis.
 
 **History and origin:** The servo's ancestry is *radio-controlled model aircraft*. In the mid-20th century (1950s–1960s), as proportional RC systems replaced simple on/off ("bang-bang") radio control, modelers needed an actuator that could move a control surface to a *proportional* position matching a transmitter stick's position, not just snap between two states. Companies building RC gear (Futaba and JR among the most historically prominent in this space) developed the now-familiar package: a DC motor, reduction gears, a feedback potentiometer ganged to the output shaft, and a small analog control circuit, all driven by a train of PWM pulses from the receiver. This became the de facto RC servo standard, and the reason it "won" as an interface is simplicity and robustness: a single wire carrying a repeating pulse (roughly a 20 ms frame, with the *pulse width* — not amplitude, not frequency — encoding the commanded angle) is easy to generate with cheap analog or digital electronics, easy to daisy-chain conceptually across many channels, and tolerant of some noise and cable length. That same 3-wire/PWM interface, designed decades before microcontrollers were a hobbyist item, is exactly what Arduino, ESP32, and Raspberry Pi Pico projects still use today — one of the more remarkable examples of an interface outliving the technology generation it was designed for.
 
@@ -1634,7 +1634,7 @@ A micro servo is a small, self-contained actuator that rotates a shaft (called t
 
 | Spec | Typical Value (SG90-class) | Notes |
 |---|---|---|
-| Operating voltage | 4.8 V – 6.0 V | Most run acceptably at 5 V; the project's servo rail is a dedicated 5 V boost converter feeding the PCA9685's V+ pin. |
+| Operating voltage | 4.8 V – 6.0 V | Most run acceptably at 5 V; the project's servo rail is a dedicated 5 V boost converter feeding both servos' V+ wires directly. |
 | Idle current | ~5–10 mA | Holding position, no external load. |
 | Running current | ~100–250 mA | While actively moving/under light load. |
 | Stall current | ~500–750 mA (varies by clone/voltage) | Drawn when the servo is commanded to hold a position but something is physically preventing it from getting there. Sustained stall risks overheating and gear damage. |
@@ -1706,24 +1706,20 @@ This is a genuine **closed-loop feedback system** — the same conceptual patter
 | VCC (red) | VBUS (pin 40, 5 V) | VBUS is only present/regulated when the Pico is USB-powered or you've supplied 5 V to it externally; on battery-only setups via VSYS you need to confirm a real 5 V is available. |
 | GND (black/brown) | GND | Shared ground is mandatory. |
 
-**Power reality check (applies to all three platforms):** a single SG90-class servo can often get away with being powered from a microcontroller board's 5 V pin for quick tests, because idle/light-load current (tens of mA) is within what most onboard regulators or USB ports can supply. The moment you add a second or third servo, or the servo experiences any real load/stall, current draw can spike into the hundreds of mA *per servo* — well beyond what a microcontroller's regulator or a computer's USB port is designed to sustain. This is precisely why I.R.O.N. does not power its three servos from the ESP32 at all (see below).
+**Power reality check (applies to all three platforms):** a single SG90-class servo can often get away with being powered from a microcontroller board's 5 V pin for quick tests, because idle/light-load current (tens of mA) is within what most onboard regulators or USB ports can supply. Add a second servo, or run either servo into any real load/stall, and current draw can spike into the hundreds of mA *per servo* — well beyond what a microcontroller's regulator or a computer's USB port is designed to sustain. This is precisely why I.R.O.N. still powers its two servos from a dedicated 5 V boost converter rather than the ESP32's own 5V/3.3V pins, even though the *signal* wires do connect straight to the ESP32-S3 (see below).
 
-#### Project Spotlight — how I.R.O.N. actually drives its servos: via a PWM driver IC (PCA9685)
+#### Project Spotlight — how I.R.O.N. actually drives its servos: direct GPIO hardware PWM, no driver IC
 
-I.R.O.N. does **not** wire any servo signal wire directly to an ESP32-S3 GPIO. Instead, all three servos (neck pan, neck tilt, hatch door) connect to a **PCA9685** 16-channel, 12-bit PWM driver board. The ESP32-S3 talks to the PCA9685 over **I2C** (just two wires: SDA and SCL) and tells it, digitally, "channel 0 should output a pulse of this width" — the PCA9685 chip itself generates and continuously refreshes all the PWM signals in hardware, completely independent of the ESP32's CPU.
+I.R.O.N. only has **two** servos (neck pan, neck tilt) — small enough a count that it doesn't need a separate PWM driver chip at all. Each servo's signal wire connects **directly to an ESP32-S3 GPIO** (GPIO8 for pan, GPIO9 for tilt), and the **ESP32Servo** library configures the chip's built-in **LEDC** PWM peripheral to generate a proper ~50 Hz, 500–2500 µs servo pulse on each pin in hardware — no PCA9685, no I2C bus, no external driver board in the loop at all. Power is still kept separate from signal, exactly as the general rule below recommends: both servos' V+ wires run to the shared 5 V boost converter rail (not the ESP32's own 5V pin), while only the signal and ground wires go to the ESP32-S3.
 
 | Connection | From | To | Notes |
 |---|---|---|---|
-| I2C data | ESP32-S3 SDA (GPIO-defined in firmware, commonly GPIO8 or similar) | PCA9685 SDA | Add 4.7 kΩ pull-ups if the board doesn't already have them. |
-| I2C clock | ESP32-S3 SCL | PCA9685 SCL | Shared bus — other I2C devices can coexist on the same two wires. |
-| Logic power | ESP32-S3 3.3V | PCA9685 VCC (logic pin) | Powers the PCA9685's internal logic only — **not** the servos. |
-| Servo power rail | 5V boost converter output | PCA9685 V+ | This is the rail the PCA9685 routes out to every channel's power pin — it must be sized to handle all three servos' combined stall current, not just their idle current. |
-| Ground | Boost converter GND, ESP32-S3 GND, PCA9685 GND | All tied together | Critical — a floating/missing ground reference between the logic side and power side is a top cause of PCA9685 misbehavior. |
-| Neck pan servo | PCA9685 channel 0 (signal/V+/GND header) | Servo connector | |
-| Neck tilt servo | PCA9685 channel 1 | Servo connector | |
-| Hatch door servo | PCA9685 channel 2 | Servo connector | |
+| Pan signal | ESP32-S3 GPIO8 | Neck pan servo signal wire | Hardware PWM via the ESP32's LEDC peripheral, configured by the `ESP32Servo` library — no timer bit-banging in software. |
+| Tilt signal | ESP32-S3 GPIO9 | Neck tilt servo signal wire | Same LEDC-based hardware PWM, independent channel from pan. |
+| Servo power rail | 5V boost converter output | Both servos' V+ wires | Sized for both servos' combined stall current, not just idle current — a dedicated rail, not the ESP32's onboard regulator. |
+| Ground | Boost converter GND, ESP32-S3 GND | All tied together | Still mandatory even without a driver IC in the picture — the ESP32's GPIO signal only means anything relative to a shared ground. |
 
-**Why this pattern is used:** the PCA9685 offloads PWM generation entirely from the microcontroller (freeing the ESP32-S3 from needing to dedicate hardware timers to every servo), lets many servos (up to 16 per board, and boards can be chained) share just two control wires instead of one GPIO per servo, and — most importantly for this project — cleanly separates the **logic power domain** (3.3 V, low current, from the ESP32) from the **motor power domain** (5 V, potentially amps of combined current, from a boost converter sized for the load). This is the general-purpose lesson: whenever you have several servos, or a servo alongside other 5V loads, a PWM driver IC with its own dedicated power rail is the professional pattern — direct GPIO wiring is really only appropriate for a single servo in a simple, low-current project.
+**Why direct GPIO PWM instead of a driver IC here:** a PWM driver chip like the PCA9685 earns its keep when a project needs *many* servos sharing just two control wires, or needs to free up every one of the microcontroller's own PWM-capable pins/timers for other work. With only two servos, neither pressure applies — the ESP32-S3 has LEDC channels to spare, and `ESP32Servo` handles the hardware-PWM setup with a couple of `attach()` calls. That makes a driver IC pure added complexity (an extra board, an I2C bus, two more failure points) for no real benefit. The general-purpose lesson still holds either way: whenever you have *several* servos, or a servo alongside other meaningful 5V loads, a PWM driver IC with its own dedicated power rail is the professional pattern — direct GPIO wiring, as I.R.O.N. uses today, is the right call specifically for a small, fixed number of servos (one or two) in a simple, low-current project.
 
 ---
 
@@ -1875,42 +1871,35 @@ set_angle(180)
 sleep(1)
 ```
 
-#### Bonus — Project Spotlight: driving I.R.O.N.'s real servos through the PCA9685
+#### Bonus — Project Spotlight: driving I.R.O.N.'s real servos directly off the ESP32-S3
 
 ```cpp
-// PURPOSE: Drive I.R.O.N.'s three actual servos (neck pan, neck tilt, hatch door) through
-//          the PCA9685 PWM driver board over I2C, exactly as wired in the real robot.
-// WIRING: ESP32-S3 SDA/SCL -> PCA9685 SDA/SCL | PCA9685 VCC -> ESP32 3.3V (logic only)
-//         PCA9685 V+ -> 5V boost converter rail (servo power) | all GNDs common
-//         Servo 0 = neck pan | Servo 1 = neck tilt | Servo 2 = hatch door
-// LIBRARY: "Adafruit PWM Servo Driver Library" -- install via Arduino IDE Library Manager.
-//          Depends on "Adafruit BusIO", which the Library Manager will offer to install too.
+// PURPOSE: Drive I.R.O.N.'s two actual servos (neck pan, neck tilt) directly off
+//          ESP32-S3 GPIOs, exactly as wired in the real robot -- no driver IC, no I2C.
+// WIRING: GPIO8 -> neck pan servo signal | GPIO9 -> neck tilt servo signal
+//         Both servos' V+ -> 5V boost converter rail (never the ESP32's own 5V pin)
+//         All GNDs common (boost converter, ESP32-S3, both servos)
+// LIBRARY: "ESP32Servo" -- install via Arduino IDE Library Manager. Wraps the ESP32's
+//          native LEDC PWM peripheral so it behaves like the classic Arduino Servo API.
 
-#include <Wire.h>
-#include <Adafruit_PWMServoDriver.h>
+#include <ESP32Servo.h>
 
-Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(); // default I2C address 0x40
+#define NECK_PAN_PIN   8
+#define NECK_TILT_PIN  9
 
-#define NECK_PAN_CH   0
-#define NECK_TILT_CH  1
-#define HATCH_CH      2
-
-// The PCA9685 works in 12-bit "ticks" (0-4095) per 20ms frame, not microseconds directly.
-uint16_t angleToTicks(int angle) {
-  int pulse_us = map(angle, 0, 180, 500, 2400);     // same 500-2400us range as before
-  return (uint16_t)((pulse_us * 4096L) / 20000L);   // convert us -> ticks over a 20ms frame
-}
+Servo panServo;
+Servo tiltServo;
 
 void setup() {
-  Wire.begin();
-  pwm.begin();
-  pwm.setPWMFreq(50);   // 50 Hz standard servo frame
+  panServo.setPeriodHertz(50);    // 50 Hz standard servo frame
+  tiltServo.setPeriodHertz(50);
+  panServo.attach(NECK_PAN_PIN, 500, 2500);   // min/max pulse width in microseconds
+  tiltServo.attach(NECK_TILT_PIN, 500, 2500);
 }
 
 void loop() {
-  pwm.setPWM(NECK_PAN_CH, 0, angleToTicks(90));   // center the neck pan
-  pwm.setPWM(NECK_TILT_CH, 0, angleToTicks(45));  // tilt partway up
-  pwm.setPWM(HATCH_CH, 0, angleToTicks(0));       // hatch closed position
+  panServo.write(90);    // center the neck pan
+  tiltServo.write(45);   // tilt partway up
   delay(2000);
 }
 ```
@@ -1922,7 +1911,7 @@ void loop() {
 - **Never power more than one servo from a microcontroller's own 5 V pin.** That pin is fed by a small onboard regulator (or USB) never designed to source the combined stall current of multiple servos. Use a dedicated external 5 V supply (as I.R.O.N. does with its boost converter) once you have more than one.
 - **Always share ground** between the servo power supply and the microcontroller, even when they're on separate rails — an ungrounded signal reference is a top cause of "servo twitches randomly" or "servo doesn't move at all."
 - **Servo jitter** is almost always one of: (1) insufficient/unstable power (the servo's motor draws current in pulses that sag a marginal supply, which resets the control chip's reference and causes twitching), (2) a noisy/long unshielded signal wire picking up interference, or (3) a genuinely worn potentiometer inside a cheap/old servo. Try a better power supply and a shorter signal wire before assuming the servo is broken.
-- **Decouple your power rail.** A capacitor (e.g., 100–470 µF) across V+ and GND near the servo (or near the PCA9685's V+ pin) smooths out the current spikes servos draw when they start moving, and meaningfully reduces jitter.
+- **Decouple your power rail.** A capacitor (e.g., 100–470 µF) across V+ and GND near the servo (or near the boost converter's output, as on I.R.O.N.'s shared 5V servo rail) smooths out the current spikes servos draw when they start moving, and meaningfully reduces jitter.
 - **Don't stall a servo for long.** Holding a servo against a hard mechanical stop, or trying to move a load beyond its torque, draws stall current continuously — this heats the internal motor and control chip and can strip the plastic gear teeth.
 - **Mind your pulse-width range.** Sending pulses below/above a given servo's safe range can drive it to try to rotate past its physical end-stop, straining or stripping gears. Start with a conservative range (900–2100 µs) before pushing toward the wider 500–2400 µs extremes.
 - **Timing:** the standard ~50 Hz (20 ms) frame rate is a convention, not a hard physical law — some digital servos tolerate higher refresh rates, but sticking to 50 Hz is the safe default for SG90-class analog servos.
@@ -1964,7 +1953,7 @@ void loop() {
 | Cost | Very low | Low–moderate (adds encoder hardware) | Moderate–high (motor + ESC) |
 | Best for | Cheap, simple continuous drive where you don't need to know exact speed/position — I.R.O.N.'s drive wheels | Robots needing wheel odometry, PID speed control, or precise distance tracking | High-efficiency, high-speed, or long-runtime applications (drones, higher-end rovers) where cost/complexity is justified |
 
-**Recommendation:** for a robot needing to *point* something at an angle and hold it there — pan/tilt, arm joints, hatch/door mechanisms — a micro servo like the SG90 is almost always the right first choice, exactly as I.R.O.N. uses it. Reach for a continuous-rotation servo only when you want servo-style single-wire simplicity but need indefinite spin without position holding. Reach for a stepper only when you need real positional precision without external feedback hardware.
+**Recommendation:** for a robot needing to *point* something at an angle and hold it there — pan/tilt, arm joints, hatch/door mechanisms — a micro servo like the SG90 is almost always the right first choice, exactly as I.R.O.N. uses it for its neck pan/tilt. Reach for a continuous-rotation servo only when you want servo-style single-wire simplicity but need indefinite spin without position holding. Reach for a stepper only when you need real positional precision without external feedback hardware.
 
 ---
 
@@ -1972,7 +1961,7 @@ void loop() {
 
 1. **Pan/tilt camera or sensor mount** — two servos (pan + tilt) holding a small camera or ultrasonic sensor, controlled by a joystick or serial commands. (Directly mirrors I.R.O.N.'s neck.)
 2. **Simple robotic arm joint** — a single servo as an elbow or wrist joint, demonstrating position control and load-holding under a small weight.
-3. **Automatic pet feeder flap** — a servo-actuated flap/door that opens on a timer or sensor trigger and closes again, mirroring I.R.O.N.'s hatch-door actuator.
+3. **Automatic pet feeder flap** — a servo-actuated flap/door that opens on a timer or sensor trigger and closes again, a common project use of the same actuator I.R.O.N. uses for its neck pan/tilt.
 4. **RC-style steering rig** — a servo turning a small steering linkage on a toy chassis, controlled by a potentiometer or RC-style transmitter input.
 5. **Analog gauge/needle display** — a servo sweeping a needle across a printed dial to visualize a sensor reading (temperature, distance, light level) as an "analog" display.
 
@@ -3024,7 +3013,7 @@ while True:
 
 # I.R.O.N. Component Reference — VL53L0X Time-of-Flight Sensor & PCA9685 PWM Driver
 
-Both parts covered here live on the same I2C bus inside I.R.O.N. (Interactive Road Obstacle Navigator): the VL53L0X gives the robot its "eye" for obstacle distance, and the PCA9685 gives it the "muscles" to move its neck and hatch door. Because they share a bus, I2C fundamentals are introduced once (in the VL53L0X's "How It Works" section) and referenced briefly in the PCA9685's.
+Both parts covered here are included as **general I2C reference material** rather than as a description of I.R.O.N.'s current live wiring — neither is actually on I.R.O.N.'s bus today (the robot's real distance sensor is an HC-SR04 ultrasonic sensor on GPIO41/42, and its two neck servos are driven by direct GPIO hardware PWM, not a PCA9685), so there is no shared I2C bus "inside I.R.O.N." for peripherals at all right now. They're grouped together here because they're a natural pairing for anyone *building* a bus like this: the VL53L0X is a common choice for a robot's "eye" for obstacle distance, and the PCA9685 is the standard go-to once a project needs to drive more servos ("muscles") than a microcontroller has spare PWM pins for. Because they'd share a bus in that kind of build, I2C fundamentals are introduced once (in the VL53L0X's "How It Works" section) and referenced briefly in the PCA9685's.
 
 ---
 
@@ -3075,7 +3064,7 @@ In I.R.O.N., **XSHUT is wired directly to 3.3 V** (not to a GPIO), so the sensor
 
 ### 4️⃣ How It Works
 
-**I2C bus basics (applies to both components on this shared bus):** I2C is a two-wire communication bus — **SDA** (data) and **SCL** (clock) — that lets a microcontroller ("master") talk to many chips ("slaves/peripherals") using only those two shared wires, as long as each chip has a unique **address** (a 7-bit number, like `0x29` for the VL53L0X or `0x40` for the PCA9685). Think of it like a party line telephone: everyone shares the same two wires, but the master "calls out" a specific address first, and only the chip that recognizes its own address responds — everyone else stays silent. Because SDA and SCL are **open-drain** lines (chips can only pull them low, not drive them high), the bus needs **pull-up resistors** (typically 2.2 kΩ–4.7 kΩ) to a logic-high voltage (3.3 V here) so the lines return to "high" when nothing is pulling them low. Microcontrollers usually have very weak internal pull-ups (tens of kΩ) meant only for a single, short, lightly-loaded bus — with two devices and real wiring capacitance sharing one bus, as in this project, **external pull-up resistors are required**, not optional.
+**I2C bus basics (applies to both components if wired onto a shared bus together):** I2C is a two-wire communication bus — **SDA** (data) and **SCL** (clock) — that lets a microcontroller ("master") talk to many chips ("slaves/peripherals") using only those two shared wires, as long as each chip has a unique **address** (a 7-bit number, like `0x29` for the VL53L0X or `0x40` for the PCA9685). Think of it like a party line telephone: everyone shares the same two wires, but the master "calls out" a specific address first, and only the chip that recognizes its own address responds — everyone else stays silent. Because SDA and SCL are **open-drain** lines (chips can only pull them low, not drive them high), the bus needs **pull-up resistors** (typically 2.2 kΩ–4.7 kΩ) to a logic-high voltage (3.3 V here) so the lines return to "high" when nothing is pulling them low. Microcontrollers usually have very weak internal pull-ups (tens of kΩ) meant only for a single, short, lightly-loaded bus — with two or more devices and real wiring capacitance sharing one bus, **external pull-up resistors are required**, not optional.
 
 **How the VL53L0X measures distance:** Instead of guessing distance from how *bright* a reflection looks (like an IR-reflectance sensor does), the VL53L0X actually times how *long* light takes to travel.
 
@@ -3104,17 +3093,17 @@ All three platforms below have dedicated I2C hardware (an I2C peripheral accesse
 | XSHUT | 5V/3.3V or a spare digital pin | Tie high to keep sensor always on, or drive from a GPIO for reset/address control |
 | GPIO1/INT | Not connected (optional) | Only needed for interrupt-driven ranging |
 
-**ESP32-S3 (I.R.O.N. project wiring):**
+**ESP32-S3 (generic example wiring):** *(Note: on the current I.R.O.N. build, GPIO8/GPIO9 are used as direct hardware-PWM outputs for the neck pan/tilt servos, not as an I2C bus — I.R.O.N. does not currently carry a VL53L0X or any I2C peripheral bus at all; its real distance sensor is an HC-SR04 ultrasonic sensor on GPIO41/42. The pins below are a generic, otherwise-unused-pin example for readers wiring a VL53L0X onto an ESP32-S3 of their own.)*
 
 | VL53L0X pin | ESP32-S3 pin | Notes |
 |---|---|---|
 | VIN | 3.3V | ESP32 is a 3.3 V-native part |
 | GND | GND | |
-| SCL | **GPIO9** | Shared bus clock — set in firmware via `Wire.begin(SDA, SCL)` since ESP32 I2C pins are software-assignable, not fixed |
-| SDA | **GPIO8** | Shared bus data |
-| XSHUT | 3.3V (direct, per this project) | Sensor always enabled — fine since it's the only ToF sensor on the bus |
-| GPIO1/INT | Not connected (unused in this project) | |
-| — | External 2.2–4.7 kΩ pull-ups, SDA & SCL to 3.3V | **Required** — shared with the PCA9685 on the same bus; ESP32 internal pull-ups are too weak for a two-device bus |
+| SCL | e.g. **GPIO9** (any free GPIO) | Bus clock — set in firmware via `Wire.begin(SDA, SCL)` since ESP32 I2C pins are software-assignable, not fixed; pick GPIOs that are actually free on your build |
+| SDA | e.g. **GPIO8** (any free GPIO) | Bus data |
+| XSHUT | 3.3V (direct) | Sensor always enabled — fine as long as it's the only ToF sensor on the bus |
+| GPIO1/INT | Not connected (unused in this example) | |
+| — | External 2.2–4.7 kΩ pull-ups, SDA & SCL to 3.3V | **Required** whenever the bus has more than one device (e.g., a PCA9685 sharing it); ESP32 internal pull-ups are too weak for a multi-device bus |
 
 **Raspberry Pi Pico (RP2040):**
 
@@ -3171,12 +3160,15 @@ void loop() {
 }
 ```
 
-**ESP32-S3 — C++ (Arduino framework, project GPIOs/address)**
+**ESP32-S3 — C++ (Arduino framework, generic example GPIOs/address)**
 
 ```cpp
-// Purpose: Read VL53L0X distance over I2C on I.R.O.N.'s shared bus (GPIO8/GPIO9).
+// Purpose: Read VL53L0X distance over I2C on a generic example bus (GPIO8/GPIO9).
+// NOTE: These pins are illustrative only -- on I.R.O.N. itself, GPIO8/GPIO9 are used
+//       as direct hardware-PWM outputs for the neck pan/tilt servos, not I2C. I.R.O.N.
+//       does not currently carry a VL53L0X or any I2C peripheral bus.
 // Wiring: VIN->3.3V, GND->GND, SDA->GPIO8, SCL->GPIO9, XSHUT->3.3V.
-//         External 2.2-4.7k pull-ups required on SDA/SCL to 3.3V (shared with PCA9685).
+//         External 2.2-4.7k pull-ups required on SDA/SCL to 3.3V (shared with PCA9685, if present).
 // Library: "Adafruit VL53L0X" — Arduino IDE Library Manager, same library as above.
 #include <Wire.h>
 #include "Adafruit_VL53L0X.h"
@@ -3351,7 +3343,7 @@ while True:
 3. **Gesture-distance "theremin"** — map live distance readings to musical pitch or volume for a hand-wave instrument.
 4. **Pan/tilt scanning distance mapper** — mount the sensor on two servos (driven by a PCA9685) and sweep it to build a crude point-by-point "radar" sweep, compensating for its narrow FOV by physically moving it — exactly the pan/tilt head approach used in this project.
 5. **Non-contact fill-level sensor** — mount facing down into a bin/tank and track how the measured distance to the surface changes as it fills or empties.
-6. **Smart lid/hatch trigger** — open a servo-driven lid or door automatically when an object (like a hand) is detected within range, a close cousin of I.R.O.N.'s hatch-door mechanism.
+6. **Smart lid/hatch trigger** — open a servo-driven lid or door automatically when an object (like a hand) is detected within range, a simple, popular pairing of this sensor with a servo actuator.
 
 **Summary:** the VL53L0X is best used as a compact, inexpensive, single-point "is something close in front of me" sensor for indoor robotics, gesture sensing, and proximity triggers. It's a great first ToF sensor for beginners because the Adafruit library and I2C interface make it plug-and-play, but choose it with the understanding that it is not a scanning or wide-FOV sensor, and budget for unreliable readings on dark, glossy, or steeply angled surfaces — pan/tilt mounting (as in this project) is a common, effective way to work around its narrow field of view.
 
@@ -3365,7 +3357,7 @@ The PCA9685 is a **dedicated PWM-signal-generator chip**: you tell it, over I2C,
 
 **What it does, simply:** send it a couple of I2C commands per channel ("channel 0: turn on at time X, turn off at time Y, repeat forever"), and it outputs a stable, continuously repeating PWM waveform on that pin — completely independent of whatever else your microcontroller's main program is doing.
 
-**Typical uses:** multi-servo robots (robotic arms, hexapod/quadruped legs, pan/tilt camera mounts), RC-style servo banks, RGB/LED brightness and color control, animatronics (moving eyes, jaws, props), and — in this project — driving the neck pan, neck tilt, and hatch-door servos from a single I2C bus.
+**Typical uses:** multi-servo robots (robotic arms, hexapod/quadruped legs, pan/tilt camera mounts), RC-style servo banks, RGB/LED brightness and color control, and animatronics (moving eyes, jaws, props). It's covered here as general reference for any project needing more servos/PWM channels than a microcontroller has spare pins for — I.R.O.N. itself does not use one; its two neck servos are driven by direct GPIO hardware PWM instead (see the Micro Servo Motor section above).
 
 **History and why it exists:** The chip was originally developed by **Philips Semiconductors** as an **LED driver/dimmer IC** — its native job is producing many independent, precisely-timed PWM channels to dim LEDs smoothly, which is a very similar timing problem to driving hobby servos (both are "give me a stable repeating pulse with a controllable on/off ratio, on many channels at once" problems). When Philips spun off its semiconductor division into **NXP Semiconductors** in 2006, the PCA9685 continued and became one of NXP's most widely used parts in this space. It was quickly adopted by the hobby-electronics and maker community (popularized in easy-to-use breakout form by companies like Adafruit) specifically *because* most microcontrollers only have a handful of hardware PWM-capable pins, and generating many stable PWM signals in software ("software PWM," toggling pins on a timer interrupt) eats CPU time and gets jittery as you add more channels. A dedicated PWM IC offloads that entire job: the microcontroller just sends short I2C messages, and the PCA9685's own internal oscillator and per-channel counters handle the actual waveform generation continuously and precisely, with zero ongoing CPU attention required.
 
@@ -3432,19 +3424,19 @@ A critical wiring point specific to this chip: **VCC (logic power) and V+ (servo
 | V+ | External servo power supply (e.g., 5V/6V, sized for servo stall current) | **Not** the Arduino's 5V pin for anything beyond 1-2 tiny servos — use a proper external supply |
 | OE | Not connected (leave floating/default enabled) | Optional |
 
-**ESP32-S3 (I.R.O.N. project wiring):**
+**ESP32-S3 (generic example wiring):** *(I.R.O.N. itself does not use a PCA9685 — its two neck servos are wired directly to GPIO8/GPIO9 as hardware PWM outputs, described in the Micro Servo Motor section above. The wiring below is a generic example for a reader adding a PCA9685 to their own ESP32-S3 project, e.g. because they need more than a couple of servos.)*
 
 | PCA9685 pin | ESP32-S3 pin | Notes |
 |---|---|---|
 | VCC | 3.3V | Logic/I2C side only |
 | GND | GND | Common ground with ESP32 and the 5V boost converter's ground |
-| SCL | **GPIO9** | Shared bus clock (same physical bus as the VL53L0X) |
-| SDA | **GPIO8** | Shared bus data |
-| V+ | Project's **5V boost converter output** | Powers channels 0–2 (neck pan, neck tilt, hatch door servos) — **separate from I2C logic VCC** |
+| SCL | e.g. **GPIO9** (any free GPIO) | Bus clock — shares the bus with any other I2C device present (e.g. a VL53L0X) |
+| SDA | e.g. **GPIO8** (any free GPIO) | Bus data |
+| V+ | A **5V boost converter output**, sized for the attached servos | Powers whichever channels have servos attached — **separate from I2C logic VCC** |
 | OE | Not connected (default enabled) | Optional emergency-disable line if wired to a spare GPIO |
-| — | External 2.2–4.7 kΩ pull-ups, SDA & SCL to 3.3V | **Required**, shared with the VL53L0X on the same bus |
+| — | External 2.2–4.7 kΩ pull-ups, SDA & SCL to 3.3V | **Required** if sharing the bus with another I2C device |
 
-Servo channel assignment used in this project: **channel 0 = neck pan, channel 1 = neck tilt, channel 2 = hatch door**.
+Example servo channel assignment used below: **channel 0 = servo A, channel 1 = servo B, channel 2 = servo C** — assign channels to whatever servos your own project actually has.
 
 **Raspberry Pi Pico:**
 
@@ -3459,7 +3451,7 @@ Servo channel assignment used in this project: **channel 0 = neck pan, channel 1
 
 ### 6️⃣ Example Code
 
-All examples below drive the same three channels used in I.R.O.N. (0 = neck pan, 1 = neck tilt, 2 = hatch door) with a basic sweep, using placeholder pulse-width constants that **must be calibrated per physical servo** (see Section 7).
+All examples below drive three example channels (0, 1, 2 — labeled generically, not tied to any specific I.R.O.N. mechanism) with a basic sweep, using placeholder pulse-width constants that **must be calibrated per physical servo** (see Section 7).
 
 **Arduino Uno/Nano — C++**
 
@@ -3501,14 +3493,16 @@ void loop() {
 }
 ```
 
-**ESP32-S3 — C++ (Arduino framework, project GPIOs/address/channels)**
+**ESP32-S3 — C++ (Arduino framework, generic example GPIOs/address/channels)**
 
 ```cpp
-// Purpose: Drive I.R.O.N.'s neck pan/tilt + hatch door servos via PCA9685
-//          on the shared I2C bus (GPIO8/GPIO9).
+// Purpose: Generic example -- drive 3 servos via PCA9685 over I2C (GPIO8/GPIO9).
+// NOTE: This is generic PCA9685 reference code, not I.R.O.N.'s actual setup --
+//       I.R.O.N.'s two neck servos are driven by direct GPIO hardware PWM (see the
+//       Micro Servo Motor section's Project Spotlight), with no PCA9685 involved.
 // Wiring: VCC->3.3V, GND->GND, SDA->GPIO8, SCL->GPIO9,
-//         V+ -> project 5V boost converter (separate from VCC/logic!).
-//         External 2.2-4.7k pull-ups required on SDA/SCL (shared with VL53L0X).
+//         V+ -> a 5V boost converter (separate from VCC/logic!).
+//         External 2.2-4.7k pull-ups required on SDA/SCL (shared with any other I2C device).
 // Library: "Adafruit PWM Servo Driver Library" — same library as above.
 #include <Wire.h>
 #include <Adafruit_PWMServoDriver.h>
@@ -3521,9 +3515,9 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40, Wire);
 
 #define SERVOMIN 150
 #define SERVOMAX 600
-#define NECK_PAN   0
-#define NECK_TILT  1
-#define HATCH_DOOR 2
+#define SERVO_A 0
+#define SERVO_B 1
+#define SERVO_C 2
 
 int angleToPulse(int angleDeg) {
   // Map 0-180 degrees onto the SERVOMIN..SERVOMAX pulse-count range
@@ -3537,17 +3531,17 @@ void setup() {
   pwm.begin();
   pwm.setPWMFreq(50); // 50Hz standard servo frequency
 
-  // Center neck pan/tilt, close the hatch door at startup
-  pwm.setPWM(NECK_PAN,   0, angleToPulse(90));
-  pwm.setPWM(NECK_TILT,  0, angleToPulse(90));
-  pwm.setPWM(HATCH_DOOR, 0, angleToPulse(0));
+  // Center all three example servos at startup
+  pwm.setPWM(SERVO_A, 0, angleToPulse(90));
+  pwm.setPWM(SERVO_B, 0, angleToPulse(90));
+  pwm.setPWM(SERVO_C, 0, angleToPulse(0));
 }
 
 void loop() {
-  // Open the hatch door, wait, then close it again
-  pwm.setPWM(HATCH_DOOR, 0, angleToPulse(90)); // open
+  // Sweep servo C back and forth as a demo of independent channel control
+  pwm.setPWM(SERVO_C, 0, angleToPulse(90));
   delay(1000);
-  pwm.setPWM(HATCH_DOOR, 0, angleToPulse(0));  // closed
+  pwm.setPWM(SERVO_C, 0, angleToPulse(0));
   delay(1000);
 }
 ```
@@ -3555,10 +3549,11 @@ void loop() {
 **ESP32-S3 — MicroPython**
 
 ```python
-# Purpose: Drive PCA9685 channels 0-2 (neck pan, neck tilt, hatch door)
-#          over I2C on GPIO8 (SDA) / GPIO9 (SCL).
+# Purpose: Generic example -- drive PCA9685 channels 0-2 over I2C on GPIO8 (SDA) / GPIO9 (SCL).
+# NOTE: This is generic PCA9685 reference code, not I.R.O.N.'s actual setup -- I.R.O.N.'s
+#       two neck servos are driven by direct GPIO hardware PWM, with no PCA9685 involved.
 # Wiring: VCC->3.3V, GND->GND, SDA->GPIO8, SCL->GPIO9,
-#         V+ -> project 5V boost converter (separate supply from VCC).
+#         V+ -> a 5V boost converter (separate supply from VCC).
 #         External pull-ups (2.2-4.7k to 3.3V) required on SDA/SCL.
 # Module: a community "pca9685" MicroPython driver (single .py file, commonly
 #         distributed as pca9685.py). Install by either:
@@ -3574,9 +3569,9 @@ i2c = I2C(0, scl=Pin(9), sda=Pin(8), freq=400000)
 pca = PCA9685(i2c, address=0x40)
 pca.freq(50)  # 50Hz standard servo frequency
 
-NECK_PAN = 0
-NECK_TILT = 1
-HATCH_DOOR = 2
+SERVO_A = 0
+SERVO_B = 1
+SERVO_C = 2
 
 SERVOMIN = 150
 SERVOMAX = 600
@@ -3585,15 +3580,15 @@ def angle_to_pulse(angle_deg):
     # Map 0-180 degrees onto the SERVOMIN..SERVOMAX pulse-count range
     return int(SERVOMIN + (SERVOMAX - SERVOMIN) * (angle_deg / 180))
 
-# Center pan/tilt, close hatch door
-pca.pwm(NECK_PAN,   0, angle_to_pulse(90))
-pca.pwm(NECK_TILT,  0, angle_to_pulse(90))
-pca.pwm(HATCH_DOOR, 0, angle_to_pulse(0))
+# Center all three example servos
+pca.pwm(SERVO_A, 0, angle_to_pulse(90))
+pca.pwm(SERVO_B, 0, angle_to_pulse(90))
+pca.pwm(SERVO_C, 0, angle_to_pulse(0))
 
 while True:
-    pca.pwm(HATCH_DOOR, 0, angle_to_pulse(90))  # open
+    pca.pwm(SERVO_C, 0, angle_to_pulse(90))  # sweep one way
     time.sleep(1)
-    pca.pwm(HATCH_DOOR, 0, angle_to_pulse(0))   # closed
+    pca.pwm(SERVO_C, 0, angle_to_pulse(0))   # sweep back
     time.sleep(1)
 ```
 

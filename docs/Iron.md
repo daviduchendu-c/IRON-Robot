@@ -111,10 +111,10 @@ Driver A handles the front motors, Driver B the rear motors; the left-side pair 
 - **Battery:** 3× 3.7V Li-ion cells in parallel (3P), 3A combined rating, with built-in battery protection (over-charge/over-discharge/over-current) → nominal 3.7V pack, higher combined capacity, same voltage as a single cell.
 - **Charging:** 2× TP4056 modules in parallel, each with its own current-sense resistor, both tied to the 3P pack — splits charge current across two modules instead of overdriving a single module's resistor rating.
 - **Boost converters:**
-  - 5V rail — ESP32-S3 logic, mic, amp, PCA9685 logic + servo power (V+), HC-SR04 ultrasonic
+  - 5V rail — ESP32-S3 logic, mic, amp, pan/tilt servo power, HC-SR04 ultrasonic
   - 6V rail — BO drive motors (via the two motor drivers)
 - **Motor rail:** BO motors run off the 6V boost supply.
-- **Servo rail:** All 3 servos are powered from the PCA9685's V+ pin, fed by the 5V rail — keep this separate from the motor 6V rail so motor current spikes don't cause servo brownouts/jitter.
+- **Servo rail:** Both pan/tilt servos are powered from the 5V rail — keep this separate from the motor 6V rail so motor current spikes don't cause servo brownouts/jitter.
 
 ## 6. Technology Stack
 
@@ -187,16 +187,15 @@ API keys live in `include/secrets.h` (untracked; see `secrets.h.example`).
 | Upload | One PSRAM buffer holds the multipart body and the mic records straight into the middle of it, so a 6 s query costs one ~190 KB allocation and no copy |
 | STT / LLM | Groq Whisper, then Groq chat completions, both over HTTPS with certificate verification disabled (no CA store on the robot) |
 | TTS | ElevenLabs `/stream` with `output_format=pcm_16000` — raw PCM at the speaker's own I2S rate, pushed to the amp as it arrives, so speech starts before the download finishes |
-| Threading | The pipeline runs on its own task pinned to core 0; `loop()` keeps driving on core 1. The task touches only I2S and the network — servo work is queued as an intent and run from `loop()`, since the I2C bus belongs to it |
+| Threading | The pipeline runs on its own task pinned to core 0; `loop()` keeps driving on core 1. The task touches only I2S and the network — it never drives a servo or paints the LEDs directly |
 | Feedback | Two rising beeps = start talking, one high beep = heard you, two falling beeps = failed. Eyes breathe cyan (listening) / amber (thinking), hold green (speaking), hold red (failed), then hand the LEDs back to whatever mode owns them |
-| Intents | The transcript is keyword-matched locally for the Section 9.2 hatch trigger ("open/close the hatch"), which costs no extra latency or tokens; I.R.O.N. still answers out loud either way |
 | Offline | A session with no Wi-Fi or no API key fails immediately with the falling-beep cue and a message in the web UI, per the Section 6 table |
 
 ## 8. Open Items / Recommendations Carried Over from Review
 
 Still open:
 
-- Confirm servo stall current draw doesn't exceed the 5V boost converter's rating alongside ESP32/mic/amp/PCA9685 logic load.
+- Confirm servo stall current draw doesn't exceed the 5V boost converter's rating alongside ESP32/mic/amp logic load.
 
 ## 9. Web Control Interface
 
@@ -209,21 +208,20 @@ Full teleoperation from a phone or browser on the same Wi-Fi network as the robo
 | Control | Behavior |
 |---|---|
 | Drive | On-screen joystick drives the skid-steer base (arcade-style throttle/turn mixing), streamed continuously over WebSocket while touched |
-| Hatch | Open/close toggle for the motorized compartment door |
 | Head | Pan and tilt sliders drive the neck servos directly, clamped to the soft end-stops from Implementation.md Stage 6 |
 | Eye lights | RGB color picker |
 
-A dead-man timeout (default 500 ms) stops the drive motors automatically if the phone's connection drops mid-drive. Hatch, head, and eye-light commands are rejected (HTTP 409) whenever a mode other than Manual is active — those actuators belong to whichever mode currently owns them.
+A dead-man timeout (default 500 ms) stops the drive motors automatically if the phone's connection drops mid-drive. Head and eye-light commands are rejected (HTTP 409) whenever a mode other than Manual is active — those actuators belong to whichever mode currently owns them.
 
 ### 9.2 Autonomous Mode
 
-Hands the drive base to the Stage 5 offline obstacle-avoidance state machine (drive → detect → stop → reverse → pivot → resume) driven by the HC-SR04 reading. The one action still available from the UI in this mode is opening the hatch — the integration point for the Stage 11 cloud voice pipeline, so that a recognized "open the hatch" voice intent triggers it directly. That pipeline now exists (Section 7.6): saying "open the hatch" during a voice session opens it with the same timed auto-close, in any mode except Static. The manual "voice-command test" button stays alongside it as the no-network way to verify that behavior, and both paths run the same timer in `ServoRig`.
+Hands the drive base to the Stage 5 offline obstacle-avoidance state machine (drive → detect → stop → reverse → pivot → resume) driven by the HC-SR04 reading.
 
 Voice sessions themselves are not mode-specific — the assistant owns the mic, speaker and eye LEDs for the length of a session and hands them back afterwards, so it can be triggered from any of the three modes. While a query is being recorded, Autonomous mode holds the drive motors still so the motor whine does not swamp the mic, and Static mode pauses its chirping/LED animation for the session.
 
 ### 9.3 Static Mode
 
-Plays a fixed, non-interactive idle "show" — selected from the same three-mode switcher as Manual and Autonomous — standing in for the Section 2 "Expressions" mood palette until the full behavior state machine (Stage 13) exists. Drive motors and the hatch are held off for the duration of this mode. Three animations run concurrently:
+Plays a fixed, non-interactive idle "show" — selected from the same three-mode switcher as Manual and Autonomous — standing in for the Section 2 "Expressions" mood palette until the full behavior state machine (Stage 13) exists. Drive motors are held off for the duration of this mode. Three animations run concurrently:
 
 | Animation | Behavior |
 |---|---|
@@ -236,5 +234,5 @@ The chirp path is a synthesized tone only (a few hundred milliseconds, low volum
 ### 9.4 Safety Rules Across Modes
 
 - Switching modes always issues a full motor stop before handing control to the new mode's logic.
-- Manual-only actuators (hatch, head, eye lights) reject requests made while Autonomous or Static mode owns them.
+- Manual-only actuators (head, eye lights) reject requests made while Autonomous or Static mode owns them.
 - The manual-drive dead-man timeout prevents a dropped phone connection from leaving motors running.
