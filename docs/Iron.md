@@ -3,7 +3,7 @@
 
 ## 1. Product Overview
 
-A small mobile robot that autonomously drives around while avoiding obstacles and can also be talked to — it answers questions using a cloud LLM voice assistant, reacts with animatronic head movement and LED expressions, and hides a secret note behind a motorized hatch.
+A small mobile robot that autonomously drives around while avoiding obstacles and can also be talked to — it answers questions using a cloud LLM voice assistant and reacts with animatronic head movement and LED expressions.
 
 ## 2. Features & Functionalities
 
@@ -13,27 +13,25 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | Self-driving / obstacle avoidance | Fully offline — uses a single ultrasonic distance sensor to steer around obstacles via differential (skid) drive |
 | Phone control | Manual drive override via Wi-Fi (local web app) |
 | Head animatronics | 2-axis neck (pan + tilt) reacts to voice interaction and driving events |
-| Hatch door | Motorized flap opens/closes to reveal a hidden compartment |
 | Expressions | RGB "eye" LEDs show pre-programmed moods/states (idle, listening, thinking, alert, etc.) |
 
 ## 3. Hardware Components & Bill of Materials
 
 | # | Component | Qty | Purpose |
 |---|---|---|---|
-| 1 | ESP32-S3-WROOM-1 N16R8 | 1 | Main controller — Wi-Fi, dual-core, enough GPIO/PWM/I2C for all peripherals |
+| 1 | ESP32-S3-WROOM-1 N16R8 | 1 | Main controller — Wi-Fi, dual-core, enough GPIO/PWM for all peripherals |
 | 2 | INMP441 (I2S MEMS mic) | 1 | Voice capture for wake-word + speech |
 | 3 | MAX98357A (I2S amp) | 1 | Drives a small speaker for voice responses |
 | 4 | HC-SR04 (ultrasonic distance sensor) | 1 | Obstacle detection for self-driving (GPIO trig/echo) |
-| 5 | Servo motor | 3 | Neck pan (1), neck tilt (1), hatch door (1) |
-| 6 | PCA9685 (16-ch PWM/servo driver) | 1 | Drives all 3 servos over I2C — offloads PWM generation from the ESP32 |
-| 7 | BO motor (gear motor) | 4 | Drive wheels (differential/skid steering — no separate steering servo) |
-| 8 | MX1508 / L298-mini dual motor driver | 2 | Drives the 4 BO motors |
-| 9 | RGB LED | 1 | Eye/expression color |
-| 10 | 3.7V Li-ion cell | 3 (parallel) | Main power — 3A combined rating, pack has built-in battery protection |
-| 11 | TTP223 touch sensor | 1 | Activates voice assistant via touch |
-| 12 | TP4056 charging module | 2 (parallel) | Charges the 3P Li-ion pack, split across two modules |
-| 13 | Boost converter (5V) | 1 | Logic/servo rail |
-| 14 | Boost converter (6V) | 1 | Motor rail |
+| 5 | Servo motor | 2 | Neck pan (1), neck tilt (1) — direct GPIO PWM, no driver board |
+| 6 | BO motor (gear motor) | 4 | Drive wheels (differential/skid steering — no separate steering servo) |
+| 7 | MX1508 / L298-mini dual motor driver | 2 | Drives the 4 BO motors |
+| 8 | RGB LED | 1 | Eye/expression color |
+| 9 | 3.7V Li-ion cell | 3 (parallel) | Main power — 3A combined rating, pack has built-in battery protection |
+| 10 | TTP223 touch sensor | 1 | Activates voice assistant via touch |
+| 11 | TP4056 charging module | 2 (parallel) | Charges the 3P Li-ion pack, split across two modules |
+| 12 | Boost converter (5V) | 1 | Logic/servo rail |
+| 13 | Boost converter (6V) | 1 | Motor rail |
 
 > **Note on steering:** the robot has no dedicated steering servo. Direction changes come from the differential speed between the left- and right-side BO motors (skid-steering), as in a typical tank-drive robot.
 
@@ -63,15 +61,11 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 | MAX98357A amp (I2S1) | LRC | GPIO6 | |
 | MAX98357A amp (I2S1) | DIN | GPIO7 | |
 | MAX98357A amp (I2S1) | SD (enable) | — | → 3.3V (fixed, always-on) |
-| I2C bus | SDA | GPIO8 | |
-| I2C bus | SCL | GPIO9 | |
+| Neck pan servo | Signal | GPIO8 | Direct hardware PWM (ESP32Servo/LEDC) |
+| Neck tilt servo | Signal | GPIO9 | Direct hardware PWM (ESP32Servo/LEDC) |
 | HC-SR04 ultrasonic (head pan/tilt bracket) | TRIG | GPIO41 | |
 | HC-SR04 ultrasonic (head pan/tilt bracket) | ECHO | GPIO42 | Via voltage divider/level shifter — HC-SR04 ECHO is 5V, ESP32-S3 GPIO is 3.3V-logic |
-| PCA9685 | on I2C bus | addr 0x40 (default) | |
-| PCA9685 | → Servo ch 0 | — | Neck pan |
-| PCA9685 | → Servo ch 1 | — | Neck tilt |
-| PCA9685 | → Servo ch 2 | — | Hatch door |
-| PCA9685 | V+ (servo power) | — | 5V rail |
+| Neck pan/tilt servos | Power (V+) | — | 5V rail |
 | Motor driver A (front L/R) | FL IN1 | GPIO12 | |
 | Motor driver A (front L/R) | FL IN2 | GPIO11 | |
 | Motor driver A (front L/R) | FR IN1 | GPIO13 | |
@@ -91,12 +85,8 @@ A small mobile robot that autonomously drives around while avoiding obstacles an
 graph LR
   MCU["ESP32-S3-WROOM-1 N16R8"]
 
-  I2C(("I2C Bus<br/>SDA=GPIO8, SCL=GPIO9"))
-  MCU --- I2C
-  I2C --- PCA["PCA9685<br/>addr 0x40"]
-  PCA -->|ch0| PAN["Neck Pan Servo"]
-  PCA -->|ch1| TILT["Neck Tilt Servo"]
-  PCA -->|ch2| HATCH["Hatch Servo"]
+  MCU -->|GPIO8| PAN["Neck Pan Servo"]
+  MCU -->|GPIO9| TILT["Neck Tilt Servo"]
 
   MCU -->|"TRIG=41, ECHO=42"| US["HC-SR04 Ultrasonic"]
 
